@@ -239,31 +239,31 @@
 
     const TRACKS = [
       {
-        id: 'dusk', name: 'Dusk Ridge', subtitle: 'Sweepers · Dusk', laps: 2, roadWidth: 26,
+        id: 'dusk', name: 'Dusk Ridge', subtitle: 'Sweepers · Dusk', laps: 3, roadWidth: 26,
         skyTop: 0x1e1b4b, skyBot: 0xf97316, fog: 0x3b2f4a, night: false, rain: false, hillAmp: 11,
         quote: 'Sweepers ahead on Dusk Ridge — keep your momentum up.',
         points: [[0, 150], [0, -160], [95, -260], [250, -240], [330, -120], [270, 30], [350, 170], [220, 290], [60, 240], [0, 210]]
       },
       {
-        id: 'harbour', name: 'Harbour Hairpins', subtitle: 'Bends · Rain', laps: 2, roadWidth: 25,
+        id: 'harbour', name: 'Harbour Hairpins', subtitle: 'Bends · Rain', laps: 3, roadWidth: 25,
         skyTop: 0x1e293b, skyBot: 0x64748b, fog: 0x334155, night: false, rain: true, hillAmp: 12,
         quote: 'Rain is slick on Harbour Hairpins — drift smart and hit the green chevrons.',
         points: [[0, 140], [0, -180], [140, -260], [280, -170], [190, -50], [340, 80], [250, 250], [90, 210], [20, 280], [0, 220]]
       },
       {
-        id: 'metro', name: 'Metro Nightway', subtitle: 'Skyline · Night', laps: 2, roadWidth: 27,
+        id: 'metro', name: 'Metro Nightway', subtitle: 'Skyline · Night', laps: 3, roadWidth: 27,
         skyTop: 0x050816, skyBot: 0x1e293b, fog: 0x0b1224, night: true, rain: false, hillAmp: 7,
         quote: 'Lights are out on Metro Nightway. Watch the apexes.',
         points: [[0, 150], [0, -220], [180, -300], [360, -180], [360, 60], [200, 180], [240, 340], [30, 350], [0, 250]]
       },
       {
-        id: 'canyon', name: 'Canyon Sprint', subtitle: 'Rocks · Dusk', laps: 2, roadWidth: 27,
+        id: 'canyon', name: 'Canyon Sprint', subtitle: 'Rocks · Dusk', laps: 3, roadWidth: 27,
         skyTop: 0x27120c, skyBot: 0xea580c, fog: 0x6b3822, night: false, rain: false, hillAmp: 18,
         quote: 'Dusty canyon walls ahead — watch the boulders.',
         points: [[0, 160], [0, -200], [120, -330], [300, -280], [400, -110], [270, 50], [410, 200], [270, 340], [80, 290], [0, 230]]
       },
       {
-        id: 'neon', name: 'Neon Circuit', subtitle: 'Speed · Night', laps: 2, roadWidth: 29,
+        id: 'neon', name: 'Neon Circuit', subtitle: 'Speed · Night', laps: 3, roadWidth: 29,
         skyTop: 0x09041a, skyBot: 0x3b0764, fog: 0x15092b, night: true, rain: false, hillAmp: 10,
         quote: 'Wide sweeping arcs on Neon Circuit. Hit every boost chevron.',
         points: [[0, 160], [0, -240], [200, -330], [410, -210], [430, 60], [320, 270], [120, 320], [-40, 250]]
@@ -1097,7 +1097,7 @@
     // Game State & Controls
     // -------------------------------------------------------------------------
     let state = 'menu', camMode = 'chase', raceTime = 0, countdownTimer = 0, lastCountdownInt = 4;
-    let lapStartTimes = [0], bestLapTimes = [], lastSplitText = 'SPLIT --.-', lastSplitColor = 'text-slate-400';
+    let lapStartTimes = [0], completedLapTimes = [], bestLapTimes = [], lastSplitText = 'SPLIT --.-', lastSplitColor = 'text-slate-400';
     let lastNow = performance.now(), playerBoostingHud = false, slipstreamActive = false, driftCharge = 0;
     let padBoostTimer = 0, autoGas = true, autoDrift = true, tiltEnabled = false, tiltSteer = 0, radioFadeTimer = null;
 
@@ -1190,7 +1190,7 @@
     function startMission() {
       AudioEngine.resume(); rebuildTrack(currentTrackIdx); applyPlayerLivery(); resetCars();
       raceTime = 0; driftCharge = 0; padBoostTimer = 0; slipstreamActive = false;
-      lapStartTimes = [0]; bestLapTimes = []; lastSplitText = 'SPLIT --.-'; lastSplitColor = 'text-slate-400';
+      lapStartTimes = [0]; completedLapTimes = []; bestLapTimes = []; lastSplitText = 'SPLIT --.-'; lastSplitColor = 'text-slate-400';
       currentRunGhost = []; ghostSampleTimer = 0;
       const saved = ghostReplays[TRACKS[currentTrackIdx].id];
       ghostMesh.visible = Array.isArray(saved) && saved.length > 1;
@@ -1357,15 +1357,25 @@
         c.segIdx = near.idx;
 
         if (prevIdx > n - 25 && near.idx < 25) {
+          const isInitialGridCrossing = c.lap === 1 && raceTime < 4.0;
+          if (isInitialGridCrossing) {
+            // Cars grid up just behind index 0, so ignore the immediate launch crossing
+            c.totalProgress = (c.lap - 1) * n + c.segIdx;
+            continue;
+          }
+
           if (c.isPlayer && c.lap <= tr.laps) {
-            const lapDur = raceTime - (lapStartTimes[c.lap - 1] || 0), prevBestLap = bestLapTimes[c.lap - 1];
+            const lapIdx = completedLapTimes.length;
+            const lapDur = Math.max(0, raceTime - (lapStartTimes[lapIdx] || 0));
+            completedLapTimes.push(lapDur);
+            const prevBestLap = bestLapTimes[lapIdx];
             if (typeof prevBestLap === 'number') {
               const delta = lapDur - prevBestLap;
               lastSplitText = `SPLIT ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}s`;
               lastSplitColor = delta <= 0 ? 'text-emerald-300' : 'text-rose-400';
             }
-            bestLapTimes[c.lap - 1] = typeof prevBestLap === 'number' ? Math.min(prevBestLap, lapDur) : lapDur;
-            lapStartTimes[c.lap] = raceTime;
+            bestLapTimes[lapIdx] = typeof prevBestLap === 'number' ? Math.min(prevBestLap, lapDur) : lapDur;
+            lapStartTimes.push(raceTime);
           }
           c.lap++;
           if (c.isPlayer && c.lap <= tr.laps) {
@@ -1381,9 +1391,9 @@
             if (isHorse) AudioEngine.playHorseNeigh(1);
             document.getElementById('finishTitle').textContent = `${rank}${rank === 1 ? 'ST' : rank === 2 ? 'ND' : rank === 3 ? 'RD' : 'TH'} PLACE`;
             document.getElementById('finishSub').textContent = `Finish Time: ${fmtTime(raceTime)} · Best: ${fmtTime(bestTimes[tr.id])}`;
-            const lapCount = Math.max(1, tr.laps || 2);
+            const lapCount = Math.max(1, tr.laps || 3);
             const lapSummary = [];
-            for (let li = 0; li < lapCount; li++) lapSummary.push(`L${li + 1}: ${fmtTime(Math.max(0, (lapStartTimes[li + 1] || raceTime) - (lapStartTimes[li] || 0)))}`);
+            for (let li = 0; li < lapCount; li++) lapSummary.push(`L${li + 1}: ${fmtTime(completedLapTimes[li])}`);
             document.getElementById('finishLaps').textContent = lapSummary.join(' · ');
             document.getElementById('finishRecord').classList.toggle('hidden', !isRec);
             document.getElementById('finishModal').classList.remove('hidden');
