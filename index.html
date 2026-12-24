@@ -1474,14 +1474,12 @@
     const hctx = hudCanvas.getContext('2d');
 
     function drawHudOverlay() {
-      hudCanvas.width = window.innerWidth;
-      // Minimap (top-right on mobile so it clears the TURBO thumb pad)
-      if (trackSamples.length > 1) {
-        const isMobile = hudCanvas.width < 768;
-        const size = isMobile ? 88 : 104;
-        const pad = 12;
-        const ox = hudCanvas.width - size - pad;
-        const oy = isMobile ? 64 : (hudCanvas.height - size - pad - 68);
+      const w = hudCanvas.width = window.innerWidth;
+      const h = hudCanvas.height = window.innerHeight;
+      hctx.clearRect(0, 0, w, h);
+
+      // Turbo speed lines when boosting
+      if (state === 'racing' && playerBoostingHud) {
         hctx.save();
         hctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
         hctx.lineWidth = 2;
@@ -1497,12 +1495,13 @@
         hctx.restore();
       }
 
-      // Minimap
-      if (trackSamples.length > 1) {
-        const size = 104;
+      // Minimap (top-right on mobile so it clears the TURBO thumb pad)
+      if (state !== 'menu' && trackSamples.length > 1) {
+        const isMobile = w < 768;
+        const size = isMobile ? 88 : 104;
         const pad = 12;
-        const ox = hudCanvas.width - size - pad;
-        const oy = hudCanvas.height - size - pad - 68;
+        const ox = w - size - pad;
+        const oy = isMobile ? 64 : (h - size - pad - 68);
         hctx.save();
         hctx.fillStyle = 'rgba(9, 15, 29, 0.72)';
         hctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
@@ -1564,6 +1563,13 @@
       const dist = 13.5;
       const desired = new THREE.Vector3(
         p.x - Math.sin(p.yaw) * dist,
+        6.2,
+        p.z - Math.cos(p.yaw) * dist
+      );
+      camera.position.lerp(desired, Math.min(1, dt * 8.5));
+      camera.lookAt(p.x + Math.sin(p.yaw) * 10, 1.4, p.z + Math.cos(p.yaw) * 10);
+    }
+
     function updateRotateHint() {
       const hint = document.getElementById('rotateHint');
       if (!hint) return;
