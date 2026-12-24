@@ -133,49 +133,50 @@
   </div>
 
   <!-- Main Menu Modal -->
-  <div id="menuModal" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 safe-top safe-bottom bg-slate-950/80 arcade-grid backdrop-blur-md overflow-y-auto">
-    <div class="glass rounded-3xl max-w-2xl w-full p-4 sm:p-6 text-white shadow-2xl my-auto border-cyan-400/30">
-      <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-fuchsia-500 via-amber-400 to-cyan-400 mb-3"></div>
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-black tracking-[0.18em] text-cyan-300 uppercase">64-Bit Arcade</span>
-        <span class="text-[10px] font-bold tracking-wider text-amber-300/90 uppercase">WebGL · 60FPS</span>
-      </div>
-      <h1 class="text-3xl sm:text-5xl font-black italic tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent mb-2.5 drop-shadow">
+  <div id="menuModal" class="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-5 safe-top safe-bottom bg-slate-950/80 arcade-grid backdrop-blur-md overflow-y-auto">
+    <div class="glass rounded-3xl max-w-2xl w-full p-3.5 sm:p-5 text-white shadow-2xl my-auto border-cyan-400/30">
+      <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-fuchsia-500 via-amber-400 to-cyan-400 mb-2"></div>
+      <h1 class="text-2xl sm:text-4xl font-black italic tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent mb-2 drop-shadow text-center sm:text-left">
         VIPER RUN 2000
       </h1>
 
-      <div class="rounded-2xl bg-slate-950/70 border border-rose-500/30 px-3.5 py-2.5 mb-3.5">
+      <div class="rounded-2xl bg-slate-950/70 border border-rose-500/30 px-3 py-2 mb-2.5">
         <div class="text-[10px] font-black tracking-wider text-rose-400 uppercase mb-0.5">● Comms — Jack "Viper" Cole</div>
-        <p class="text-xs text-slate-200 leading-snug">
+        <p class="text-[11px] sm:text-xs text-slate-200 leading-snug">
           Drift to bank turbo, hit cyan chevrons, and outrun your ghost.
         </p>
       </div>
 
-      <!-- Livery & Difficulty Compact Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3.5">
-        <div>
-          <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">Livery</div>
-          <div id="liveryList" class="flex flex-wrap gap-1.5"></div>
+      <!-- Rotating 3D Car Preview with Integrated Livery Slider -->
+      <div class="rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/95 border border-cyan-500/25 p-2 mb-2.5">
+        <div class="flex items-center gap-1.5 sm:gap-3">
+          <button id="btnLivPrev" type="button" aria-label="Previous Livery" class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-cyan-400/35 text-cyan-300 font-black text-lg flex items-center justify-center active:scale-95 transition">
+            ◀
+          </button>
+          <div class="flex-1 min-w-0 flex flex-col items-center">
+            <canvas id="previewCanvas" width="360" height="108" class="w-full h-20 sm:h-24 rounded-xl"></canvas>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span id="liveryDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="liveryName" class="text-[11px] font-black tracking-wider uppercase text-slate-200">Midnight</span>
+            </div>
+          </div>
+          <button id="btnLivNext" type="button" aria-label="Next Livery" class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-cyan-400/35 text-cyan-300 font-black text-lg flex items-center justify-center active:scale-95 transition">
+            ▶
+          </button>
         </div>
-        <div>
-          <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">AI Tier</div>
-          <div id="diffList" class="flex flex-wrap gap-1.5"></div>
-        </div>
+      </div>
+
+      <!-- Opponent Difficulty -->
+      <div class="mb-2.5">
+        <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1">Opponent Difficulty</div>
+        <div id="diffList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- Track Selector: horizontal scroll on mobile, 3-col grid on desktop -->
-      <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">Select Circuit</div>
-      <div id="trackGrid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto pb-2 mb-3.5 snap-x"></div>
+      <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1">Select Circuit</div>
+      <div id="trackGrid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto pb-1.5 mb-2.5 snap-x"></div>
 
-      <!-- Rotating 3D Car Preview -->
-      <div class="rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/95 border border-cyan-500/25 p-2 mb-3.5 flex flex-col items-center">
-        <canvas id="previewCanvas" width="360" height="108" class="w-full h-24 sm:h-28 rounded-xl"></canvas>
-        <div class="text-[10px] text-slate-400 mt-1 text-center">
-          Touch pads on mobile · WASD / Arrows + <span class="text-cyan-300 font-semibold">C/X</span> Drift + <span class="text-amber-300 font-semibold">Shift</span> Turbo
-        </div>
-      </div>
-
-      <button id="btnStart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-base tracking-wider uppercase shadow-[0_0_28px_rgba(251,146,60,0.45)] hover:brightness-110 active:scale-[0.99] transition">
+      <button id="btnStart" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-base tracking-wider uppercase shadow-[0_0_28px_rgba(251,146,60,0.45)] hover:brightness-110 active:scale-[0.99] transition">
         Launch Mission
       </button>
     </div>
@@ -221,8 +222,8 @@
 
     const DIFFICULTIES = [
       { id: 'rookie', name: 'Rookie', aiScale: 0.88, rubber: 0.14 },
-      { id: 'pro', name: 'Pro', aiScale: 0.97, rubber: 0.22 },
-      { id: 'syndicate', name: 'Syndicate', aiScale: 1.05, rubber: 0.30 }
+      { id: 'amateur', name: 'Amateur', aiScale: 0.97, rubber: 0.22 },
+      { id: 'pro', name: 'Pro', aiScale: 1.05, rubber: 0.30 }
     ];
 
     const TRACKS = [
@@ -1154,15 +1155,11 @@
     }
 
     function renderMenuUI() {
-      const livWrap = document.getElementById('liveryList');
-      livWrap.innerHTML = '';
-      LIVERIES.forEach((lv, i) => {
-        const b = document.createElement('button');
-        b.className = `px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${i === currentLiveryIdx ? 'bg-slate-800 border-cyan-400 text-white' : 'bg-slate-900/70 border-slate-700/60 text-slate-300'}`;
-        b.innerHTML = `<span class="w-3 h-3 rounded-full" style="background:${lv.hex}"></span>${lv.name}`;
-        b.onclick = () => { currentLiveryIdx = i; applyPlayerLivery(); renderMenuUI(); };
-        livWrap.appendChild(b);
-      });
+      const liv = LIVERIES[currentLiveryIdx];
+      const livDot = document.getElementById('liveryDot');
+      const livName = document.getElementById('liveryName');
+      if (livDot) livDot.style.background = liv.hex;
+      if (livName) livName.textContent = liv.name;
 
       const diffWrap = document.getElementById('diffList');
       diffWrap.innerHTML = '';
@@ -1179,23 +1176,34 @@
       TRACKS.forEach((tr, i) => {
         const card = document.createElement('button');
         const active = i === currentTrackIdx;
-        card.className = `shrink-0 w-44 sm:w-auto snap-start text-left rounded-2xl p-3 border transition ${
+        card.className = `shrink-0 w-40 sm:w-auto snap-start text-left rounded-2xl p-2.5 border transition ${
           active
             ? 'bg-gradient-to-br from-cyan-500/20 via-slate-800/95 to-fuchsia-500/20 border-cyan-400 text-white shadow-[0_0_18px_rgba(34,211,238,0.22)]'
             : 'bg-slate-900/75 border-slate-700/60 text-slate-300 hover:border-slate-500'
         }`;
         card.innerHTML = `
           <div class="flex items-center justify-between gap-1">
-            <div class="font-black text-sm truncate">${tr.name}</div>
+            <div class="font-black text-xs sm:text-sm truncate">${tr.name}</div>
             ${tr.night ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 font-bold">NIGHT</span>' : ''}
           </div>
-          <div class="text-[11px] text-slate-400 truncate">${tr.subtitle}</div>
-          <div class="text-[11px] font-mono text-amber-300 mt-1.5">Best: ${fmtTime(bestTimes[tr.id])}</div>
+          <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">${tr.subtitle}</div>
+          <div class="text-[10px] sm:text-[11px] font-mono text-amber-300 mt-1">Best: ${fmtTime(bestTimes[tr.id])}</div>
         `;
         card.onclick = () => { currentTrackIdx = i; rebuildTrack(i); renderMenuUI(); };
         grid.appendChild(card);
       });
     }
+
+    document.getElementById('btnLivPrev').addEventListener('click', () => {
+      currentLiveryIdx = (currentLiveryIdx - 1 + LIVERIES.length) % LIVERIES.length;
+      applyPlayerLivery();
+      renderMenuUI();
+    });
+    document.getElementById('btnLivNext').addEventListener('click', () => {
+      currentLiveryIdx = (currentLiveryIdx + 1) % LIVERIES.length;
+      applyPlayerLivery();
+      renderMenuUI();
+    });
 
     document.getElementById('btnStart').addEventListener('click', startMission);
     document.getElementById('btnReplay').addEventListener('click', startMission);
