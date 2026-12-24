@@ -107,17 +107,23 @@
   </div>
 
   <!-- Touch Controls -->
-  <div id="touchControls" class="fixed bottom-28 left-3 right-3 z-20 flex justify-between items-end safe-bottom pointer-events-none md:hidden hidden">
+  <div id="touchControls" class="fixed bottom-24 left-3 right-3 z-20 flex justify-between items-end safe-bottom pointer-events-none md:hidden hidden">
     <div class="flex flex-col gap-2 pointer-events-auto">
-      <button id="tDrift" class="w-28 h-11 rounded-2xl glass text-cyan-300 font-black text-xs tracking-wider active:bg-cyan-500/40 border border-cyan-400/35">DRIFT</button>
+      <div class="flex items-center gap-2">
+        <button id="tDrift" class="w-24 h-12 rounded-2xl glass text-cyan-300 font-black text-xs tracking-wider active:bg-cyan-500/40 border border-cyan-400/35">DRIFT</button>
+        <button id="tDriftMode" class="px-2.5 h-12 rounded-2xl glass text-slate-300 font-black text-[10px] tracking-wider border border-slate-600/50">AUTO</button>
+      </div>
       <div class="flex gap-2">
-        <button id="tLeft" class="w-16 h-16 rounded-2xl glass text-white font-black text-2xl active:bg-sky-500/40">◀</button>
-        <button id="tRight" class="w-16 h-16 rounded-2xl glass text-white font-black text-2xl active:bg-sky-500/40">▶</button>
+        <button id="tLeft" class="w-20 h-16 rounded-2xl glass text-white font-black text-2xl active:bg-sky-500/40">◀</button>
+        <button id="tRight" class="w-20 h-16 rounded-2xl glass text-white font-black text-2xl active:bg-sky-500/40">▶</button>
       </div>
     </div>
     <div class="flex flex-col items-end gap-2 pointer-events-auto">
-      <button id="tTurbo" class="w-28 h-11 rounded-2xl glass text-amber-300 font-black text-xs tracking-wider active:bg-amber-500/40 border border-amber-400/35">TURBO</button>
-      <button id="tGas" class="w-28 h-16 rounded-2xl bg-emerald-500/90 text-slate-950 font-black text-base tracking-wide shadow-lg active:brightness-110">GAS</button>
+      <button id="tTurbo" class="w-28 h-14 rounded-2xl bg-amber-400/90 text-slate-950 font-black text-sm tracking-wider shadow-lg active:brightness-110">TURBO</button>
+      <div class="flex gap-2">
+        <button id="tBrake" class="w-14 h-14 rounded-2xl glass text-rose-300 font-black text-xs active:bg-rose-500/40 border border-rose-400/35">REV</button>
+        <button id="tGas" class="w-20 h-14 rounded-2xl bg-emerald-500/90 text-slate-950 font-black text-xs tracking-wide shadow-lg active:brightness-110">AUTO</button>
+      </div>
     </div>
   </div>
 
@@ -1004,6 +1010,8 @@
     let playerBoostingHud = false;
     let driftCharge = 0;
     let padBoostTimer = 0;
+    let autoGas = true;
+    let autoDrift = true;
 
     const keys = { left: false, right: false, up: false, down: false, turbo: false, drift: false };
     window.addEventListener('keydown', (e) => {
@@ -1040,9 +1048,39 @@
     }
     bindHold('tLeft', 'left');
     bindHold('tRight', 'right');
-    bindHold('tGas', 'up');
+    bindHold('tBrake', 'down');
     bindHold('tDrift', 'drift');
     bindHold('tTurbo', 'turbo');
+
+    const tGasBtn = document.getElementById('tGas');
+    function syncGasBtn() {
+      tGasBtn.textContent = autoGas ? 'AUTO' : 'GAS';
+      tGasBtn.className = autoGas
+        ? 'w-20 h-14 rounded-2xl bg-emerald-500/90 text-slate-950 font-black text-xs tracking-wide shadow-lg active:brightness-110'
+        : 'w-20 h-14 rounded-2xl glass text-emerald-300 font-black text-xs tracking-wide border border-emerald-400/40 active:bg-emerald-500/30';
+    }
+    tGasBtn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      AudioEngine.resume();
+      autoGas = !autoGas;
+      syncGasBtn();
+    });
+
+    const tDriftModeBtn = document.getElementById('tDriftMode');
+    function syncDriftModeBtn() {
+      tDriftModeBtn.textContent = autoDrift ? 'AUTO' : 'HOLD';
+      tDriftModeBtn.className = autoDrift
+        ? 'px-2.5 h-12 rounded-2xl glass text-cyan-300 font-black text-[10px] tracking-wider border border-cyan-400/40'
+        : 'px-2.5 h-12 rounded-2xl glass text-slate-300 font-black text-[10px] tracking-wider border border-slate-600/50';
+    }
+    tDriftModeBtn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      AudioEngine.resume();
+      autoDrift = !autoDrift;
+      syncDriftModeBtn();
+    });
+    syncGasBtn();
+    syncDriftModeBtn();
 
     function setRadio(sender, msg, colorClass = 'text-rose-400', chirp = true) {
       const s = document.getElementById('radioSender');
@@ -1299,8 +1337,10 @@
 
         if (c.isPlayer) {
           playerSurface = surf;
+          const throttle = keys.up || (autoGas && !keys.down && state === 'racing');
           const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-          const isDrifting = keys.drift && Math.abs(steer) > 0 && c.speed > 38;
+          const driftActive = keys.drift || (autoDrift && Math.abs(steer) > 0 && c.speed > 78);
+          const isDrifting = driftActive && Math.abs(steer) > 0 && c.speed > 38;
           const turnRate = (c.speed > 4 ? (isDrifting ? 2.85 : 2.15) : 1.0) * (c.speed < -1 ? -1 : 1);
           c.yaw += steer * turnRate * dt;
 
@@ -1315,7 +1355,7 @@
             driftCharge = Math.max(0, driftCharge - 18 * dt);
           }
 
-          const wantTurbo = keys.turbo && c.turbo > 2 && keys.up;
+          const wantTurbo = keys.turbo && c.turbo > 2 && (throttle || c.speed > 20);
           if (wantTurbo || padBoostTimer > 0) {
             playerBoosting = true;
             playerBoostingHud = true;
@@ -1326,7 +1366,7 @@
             c.turbo = Math.min(100, c.turbo + 11 * dt);
           }
 
-          if (keys.up) c.speed += (playerBoosting ? 128 : 88) * dt;
+          if (throttle) c.speed += (playerBoosting ? 128 : 88) * dt;
           else if (keys.down) c.speed -= 95 * dt;
           else c.speed *= Math.pow(0.45, dt);
 
