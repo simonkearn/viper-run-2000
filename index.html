@@ -11,18 +11,27 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background: #060913;
+      background: #050814;
       touch-action: none;
       user-select: none;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .glass {
-      background: rgba(9, 15, 29, 0.76);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(9, 15, 31, 0.82);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
+    .arcade-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(236, 72, 153, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .safe-top { padding-top: max(0.65rem, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(0.65rem, env(safe-area-inset-bottom)); }
     #hudCanvas {
       position: fixed;
       inset: 0;
@@ -38,28 +47,28 @@
   <canvas id="hudCanvas"></canvas>
 
   <!-- Top HUD -->
-  <div id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none hidden">
-    <div class="glass rounded-2xl px-4 py-2 flex items-center gap-4 text-white">
+  <div id="topHud" class="fixed top-0 left-0 right-0 z-20 px-2.5 safe-top flex flex-wrap items-center justify-between gap-1.5 pointer-events-none hidden">
+    <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-3 text-white">
       <div>
-        <div class="text-[10px] tracking-wider text-slate-400 uppercase">POS</div>
-        <div id="hudPos" class="text-xl font-black text-amber-400 leading-tight">1/4</div>
+        <div class="text-[9px] tracking-widest text-slate-400 uppercase">POS</div>
+        <div id="hudPos" class="text-base sm:text-xl font-black text-amber-400 leading-tight">1/4</div>
       </div>
       <div>
-        <div class="text-[10px] tracking-wider text-slate-400 uppercase">LAP</div>
-        <div id="hudLap" class="text-xl font-black text-sky-400 leading-tight">1/3</div>
+        <div class="text-[9px] tracking-widest text-slate-400 uppercase">LAP</div>
+        <div id="hudLap" class="text-base sm:text-xl font-black text-sky-400 leading-tight">1/3</div>
       </div>
       <div>
-        <div class="text-[10px] tracking-wider text-slate-400 uppercase">TIME</div>
-        <div id="hudTime" class="text-xl font-black font-mono leading-tight">00.0s</div>
+        <div class="text-[9px] tracking-widest text-slate-400 uppercase">TIME</div>
+        <div id="hudTime" class="text-base sm:text-xl font-black font-mono leading-tight">00.0s</div>
       </div>
     </div>
 
-    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-1.5 pointer-events-auto">
-      <button id="btnCam" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-sky-500/30">CAM: CHASE</button>
-      <button id="btnPause" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-amber-500/30">PAUSE</button>
-      <button id="btnAudio" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-emerald-500/30">SFX: ON</button>
-      <button id="btnSynth" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-fuchsia-300 text-xs font-bold border border-fuchsia-500/30">SYNTH: ON</button>
-      <button id="btnMenuQuick" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600/40">MENU</button>
+    <div class="glass rounded-2xl px-2 py-1.5 flex items-center gap-1 pointer-events-auto max-w-full overflow-x-auto">
+      <button id="btnCam" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-sky-300 text-[10px] sm:text-xs font-black border border-sky-500/30 shrink-0">CAM</button>
+      <button id="btnPause" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 text-[10px] sm:text-xs font-black border border-amber-500/30 shrink-0">PAUSE</button>
+      <button id="btnAudio" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-emerald-300 text-[10px] sm:text-xs font-black border border-emerald-500/30 shrink-0">SFX</button>
+      <button id="btnSynth" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-fuchsia-300 text-[10px] sm:text-xs font-black border border-fuchsia-500/30 shrink-0">SYNTH</button>
+      <button id="btnMenuQuick" class="px-2 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-[10px] sm:text-xs font-black border border-slate-600/40 shrink-0">EXIT</button>
     </div>
   </div>
 
@@ -111,50 +120,51 @@
   </div>
 
   <!-- Main Menu Modal -->
-  <div id="menuModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
-    <div class="glass rounded-3xl max-w-2xl w-full p-6 text-white shadow-2xl my-auto">
-      <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 mb-4"></div>
+  <div id="menuModal" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 safe-top safe-bottom bg-slate-950/80 arcade-grid backdrop-blur-md overflow-y-auto">
+    <div class="glass rounded-3xl max-w-2xl w-full p-4 sm:p-6 text-white shadow-2xl my-auto border-cyan-400/30">
+      <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-fuchsia-500 via-amber-400 to-cyan-400 mb-3"></div>
       <div class="flex items-center justify-between gap-2 mb-1">
-        <span class="text-[11px] font-bold tracking-[0.22em] text-cyan-300 uppercase">64-Bit Arcade Edition</span>
-        <span class="text-[11px] font-semibold text-slate-400">Three.js WebGL</span>
+        <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-black tracking-[0.18em] text-cyan-300 uppercase">64-Bit Arcade</span>
+        <span class="text-[10px] font-bold tracking-wider text-amber-300/90 uppercase">WebGL · 60FPS</span>
       </div>
-      <h1 class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent mb-3">
+      <h1 class="text-3xl sm:text-5xl font-black italic tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent mb-2.5 drop-shadow">
         VIPER RUN 2000
       </h1>
 
-      <div class="rounded-2xl bg-slate-900/75 border border-slate-700/60 p-3.5 mb-4">
-        <div class="text-[11px] font-black tracking-wider text-rose-400 uppercase mb-1">● Incoming Comms — Jack "Viper" Cole</div>
-        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-          "Syndicate couriers lifted the prototype chassis. Tap <span class="text-cyan-300 font-semibold">C/X</span> to drift and bank turbo, hit the glowing chevron pads, and beat your ghost to the line."
+      <div class="rounded-2xl bg-slate-950/70 border border-rose-500/30 px-3.5 py-2.5 mb-3.5">
+        <div class="text-[10px] font-black tracking-wider text-rose-400 uppercase mb-0.5">● Comms — Jack "Viper" Cole</div>
+        <p class="text-xs text-slate-200 leading-snug">
+          Drift to bank turbo, hit cyan chevrons, and outrun your ghost.
         </p>
       </div>
 
-      <!-- Livery Picker -->
-      <div class="mb-3.5">
-        <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-2">Car Livery</div>
-        <div id="liveryList" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <!-- AI Difficulty -->
-      <div class="mb-3.5">
-        <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-2">AI Difficulty</div>
-        <div id="diffList" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <!-- Track Selector -->
-      <div id="trackGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4"></div>
-
-      <button id="btnStart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-base tracking-wide shadow-lg hover:brightness-110 transition">
-        LAUNCH MISSION
-      </button>
-
-      <!-- Rotating 3D Car Preview -->
-      <div class="mt-4 rounded-2xl bg-slate-950/70 border border-slate-800 p-2 flex flex-col items-center">
-        <canvas id="previewCanvas" width="320" height="110" class="w-full max-w-md h-28 rounded-xl"></canvas>
-        <div class="text-[11px] text-slate-400 mt-1">
-          WASD / Arrows = Drive · <span class="text-cyan-300 font-semibold">C / X</span> = Drift · <span class="text-sky-300 font-semibold">SHIFT / SPACE</span> = Turbo · <span class="text-amber-300 font-semibold">P / ESC</span> = Pause
+      <!-- Livery & Difficulty Compact Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3.5">
+        <div>
+          <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">Livery</div>
+          <div id="liveryList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">AI Tier</div>
+          <div id="diffList" class="flex flex-wrap gap-1.5"></div>
         </div>
       </div>
+
+      <!-- Track Selector: horizontal scroll on mobile, 3-col grid on desktop -->
+      <div class="text-[10px] font-black tracking-wider text-slate-400 uppercase mb-1.5">Select Circuit</div>
+      <div id="trackGrid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto pb-2 mb-3.5 snap-x"></div>
+
+      <!-- Rotating 3D Car Preview -->
+      <div class="rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/95 border border-cyan-500/25 p-2 mb-3.5 flex flex-col items-center">
+        <canvas id="previewCanvas" width="360" height="108" class="w-full h-24 sm:h-28 rounded-xl"></canvas>
+        <div class="text-[10px] text-slate-400 mt-1 text-center">
+          Touch pads on mobile · WASD / Arrows + <span class="text-cyan-300 font-semibold">C/X</span> Drift + <span class="text-amber-300 font-semibold">Shift</span> Turbo
+        </div>
+      </div>
+
+      <button id="btnStart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-base tracking-wider uppercase shadow-[0_0_28px_rgba(251,146,60,0.45)] hover:brightness-110 active:scale-[0.99] transition">
+        Launch Mission
+      </button>
     </div>
   </div>
 
@@ -1060,11 +1070,19 @@
       grid.innerHTML = '';
       TRACKS.forEach((tr, i) => {
         const card = document.createElement('button');
-        card.className = `text-left rounded-2xl p-3 border transition ${i === currentTrackIdx ? 'bg-slate-800/95 border-cyan-400 text-white' : 'bg-slate-900/70 border-slate-700/60 text-slate-300 hover:border-slate-500'}`;
+        const active = i === currentTrackIdx;
+        card.className = `shrink-0 w-44 sm:w-auto snap-start text-left rounded-2xl p-3 border transition ${
+          active
+            ? 'bg-gradient-to-br from-cyan-500/20 via-slate-800/95 to-fuchsia-500/20 border-cyan-400 text-white shadow-[0_0_18px_rgba(34,211,238,0.22)]'
+            : 'bg-slate-900/75 border-slate-700/60 text-slate-300 hover:border-slate-500'
+        }`;
         card.innerHTML = `
-          <div class="font-black text-sm">${tr.name}</div>
-          <div class="text-[11px] text-slate-400">${tr.subtitle}</div>
-          <div class="text-[11px] font-mono text-amber-300 mt-1">Best: ${fmtTime(bestTimes[tr.id])}</div>
+          <div class="flex items-center justify-between gap-1">
+            <div class="font-black text-sm truncate">${tr.name}</div>
+            ${tr.night ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 font-bold">NIGHT</span>' : ''}
+          </div>
+          <div class="text-[11px] text-slate-400 truncate">${tr.subtitle}</div>
+          <div class="text-[11px] font-mono text-amber-300 mt-1.5">Best: ${fmtTime(bestTimes[tr.id])}</div>
         `;
         card.onclick = () => { currentTrackIdx = i; rebuildTrack(i); renderMenuUI(); };
         grid.appendChild(card);
