@@ -138,10 +138,11 @@
     </div>
 
     <div class="glass rounded-2xl px-2 py-1.5 flex items-center gap-1 pointer-events-auto max-w-full overflow-x-auto">
-      <button id="btnCam" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-sky-300 text-[10px] sm:text-xs font-black border border-sky-500/30 shrink-0">CAM</button>
+      <button id="btnCam" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-sky-300 text-[10px] sm:text-xs font-black border border-sky-500/30 shrink-0">CAM: CHASE</button>
+      <button id="btnTilt" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-cyan-300 text-[10px] sm:text-xs font-black border border-cyan-500/30 shrink-0">TILT: OFF</button>
       <button id="btnPause" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 text-[10px] sm:text-xs font-black border border-amber-500/30 shrink-0">PAUSE</button>
-      <button id="btnAudio" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-emerald-300 text-[10px] sm:text-xs font-black border border-emerald-500/30 shrink-0">SFX</button>
-      <button id="btnSynth" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-fuchsia-300 text-[10px] sm:text-xs font-black border border-fuchsia-500/30 shrink-0">SYNTH</button>
+      <button id="btnAudio" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-emerald-300 text-[10px] sm:text-xs font-black border border-emerald-500/30 shrink-0">SFX: ON</button>
+      <button id="btnSynth" class="px-2 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-fuchsia-300 text-[10px] sm:text-xs font-black border border-fuchsia-500/30 shrink-0">SYNTH: ON</button>
       <button id="btnMenuQuick" class="px-2 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-[10px] sm:text-xs font-black border border-slate-600/40 shrink-0">EXIT</button>
     </div>
   </div>
@@ -157,7 +158,7 @@
   </div>
 
   <!-- Radio Strip -->
-  <div id="radioBar" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 max-w-xl w-[92%] glass rounded-2xl px-4 py-2 flex items-center gap-3 pointer-events-none hidden">
+  <div id="radioBar" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 max-w-xl w-[92%] glass rounded-2xl px-4 py-2 flex items-center gap-3 pointer-events-none transition-opacity duration-300 hidden">
     <span id="radioSender" class="text-xs font-black tracking-wider text-rose-400 shrink-0">VIPER</span>
     <span id="radioMsg" class="text-xs text-slate-200 truncate">Syndicate couriers ahead — stay on the racing line.</span>
   </div>
@@ -261,7 +262,8 @@
     <div class="glass rounded-3xl max-w-md w-full p-6 text-white text-center">
       <div id="finishRecord" class="text-xs font-black tracking-widest text-emerald-400 uppercase mb-1 hidden">★ New Track Record & Ghost Saved ★</div>
       <h2 id="finishTitle" class="text-4xl font-black text-amber-400 mb-1">1ST PLACE</h2>
-      <p id="finishSub" class="text-sm text-slate-300 mb-5">Finish Time: 00.0s · Best: 00.0s</p>
+      <p id="finishSub" class="text-sm text-slate-300 mb-2">Finish Time: 00.0s · Best: 00.0s</p>
+      <div id="finishLaps" class="text-xs font-mono text-cyan-300 mb-5">L1: --.- · L2: --.- · L3: --.-</div>
       <div class="flex gap-2.5">
         <button id="btnReplay" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black">RACE AGAIN</button>
         <button id="btnFinishMenu" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-600">MAIN MENU</button>
@@ -1141,6 +1143,9 @@
     let padBoostTimer = 0;
     let autoGas = true;
     let autoDrift = true;
+    let tiltEnabled = false;
+    let tiltSteer = 0;
+    let radioFadeTimer = null;
 
     const keys = { left: false, right: false, up: false, down: false, turbo: false, drift: false };
     window.addEventListener('keydown', (e) => {
@@ -1165,6 +1170,17 @@
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') keys.turbo = false;
       if (e.code === 'KeyC' || e.code === 'KeyX') keys.drift = false;
     });
+
+    function onDeviceOrientation(ev) {
+      if (!tiltEnabled || state !== 'racing') {
+        tiltSteer = 0;
+        return;
+      }
+      const isLand = window.innerWidth > window.innerHeight;
+      const raw = isLand ? (ev.beta || 0) : (ev.gamma || 0);
+      const clamped = Math.max(-22, Math.min(22, raw));
+      tiltSteer = Math.abs(clamped) < 3 ? 0 : -(clamped / 22);
+    }
 
     function bindHold(id, key) {
       const el = document.getElementById(id);
@@ -1212,10 +1228,17 @@
     syncDriftModeBtn();
 
     function setRadio(sender, msg, colorClass = 'text-rose-400', chirp = true) {
+      const bar = document.getElementById('radioBar');
       const s = document.getElementById('radioSender');
       s.textContent = sender;
       s.className = `text-xs font-black tracking-wider shrink-0 ${colorClass}`;
       document.getElementById('radioMsg').textContent = msg;
+      if (state !== 'menu') {
+        bar.classList.remove('hidden');
+        bar.classList.remove('opacity-0');
+        if (radioFadeTimer) clearTimeout(radioFadeTimer);
+        radioFadeTimer = setTimeout(() => bar.classList.add('opacity-0'), 4200);
+      }
       if (chirp) AudioEngine.playRadioChirp(sender === 'VIPER');
     }
 
@@ -1340,6 +1363,23 @@
       document.getElementById('btnCam').textContent = camMode === 'chase' ? 'CAM: CHASE' : 'CAM: TOP';
     });
 
+    document.getElementById('btnTilt').addEventListener('click', async () => {
+      AudioEngine.resume();
+      if (!tiltEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== 'granted') return;
+        } catch (_) { return; }
+      }
+      tiltEnabled = !tiltEnabled;
+      if (tiltEnabled) window.addEventListener('deviceorientation', onDeviceOrientation, true);
+      else {
+        window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+        tiltSteer = 0;
+      }
+      document.getElementById('btnTilt').textContent = `TILT: ${tiltEnabled ? 'ON' : 'OFF'}`;
+    });
+
     let sfxOn = true;
     document.getElementById('btnAudio').addEventListener('click', () => {
       sfxOn = !sfxOn;
@@ -1461,6 +1501,13 @@
             state = 'finished';
             document.getElementById('finishTitle').textContent = `${rank}${rank === 1 ? 'ST' : rank === 2 ? 'ND' : rank === 3 ? 'RD' : 'TH'} PLACE`;
             document.getElementById('finishSub').textContent = `Finish Time: ${fmtTime(raceTime)} · Best: ${fmtTime(bestTimes[tr.id])}`;
+            const lapSummary = [];
+            for (let li = 0; li < tr.laps; li++) {
+              const st = lapStartTimes[li] || 0;
+              const en = lapStartTimes[li + 1] || raceTime;
+              lapSummary.push(`L${li + 1}: ${fmtTime(Math.max(0, en - st))}`);
+            }
+            document.getElementById('finishLaps').textContent = lapSummary.join(' · ');
             document.getElementById('finishRecord').classList.toggle('hidden', !isRec);
             document.getElementById('finishModal').classList.remove('hidden');
           }
@@ -1470,7 +1517,21 @@
         let maxSpd = 122;
         let drag = 1.0;
         let surf = 'ASPHALT';
-        if (near.dist > halfW + 3.2) {
+
+        // Soft outer guardrail bounce so players stay in the action
+        if (near.dist > halfW + 5.8) {
+          const p = trackSamples[near.idx];
+          const dx = c.x - p.x, dz = c.z - p.y;
+          const len = Math.hypot(dx, dz) || 1;
+          const targetDist = halfW + 5.6;
+          c.x = p.x + (dx / len) * targetDist;
+          c.z = p.y + (dz / len) * targetDist;
+          c.speed *= 0.82;
+          surf = 'BARRIER';
+          if (c.isPlayer) {
+            spawnParticle(c.x, 1.0, c.z, (Math.random() - 0.5) * 10, 4, (Math.random() - 0.5) * 10, 0x38bdf8, 0.25);
+          }
+        } else if (near.dist > halfW + 3.2) {
           maxSpd = 76; drag = 0.94; surf = 'OFF-ROAD';
         } else if (near.dist > halfW) {
           maxSpd = 104; drag = 0.985; surf = 'CURB';
@@ -1479,9 +1540,10 @@
         if (c.isPlayer) {
           playerSurface = surf;
           const throttle = keys.up || (autoGas && !keys.down && state === 'racing');
-          const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-          const driftActive = keys.drift || (autoDrift && Math.abs(steer) > 0 && c.speed > 78);
-          const isDrifting = driftActive && Math.abs(steer) > 0 && c.speed > 38;
+          const keySteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+          const steer = Math.abs(keySteer) > 0 ? keySteer : (tiltEnabled ? tiltSteer : 0);
+          const driftActive = keys.drift || (autoDrift && Math.abs(steer) > 0.35 && c.speed > 78);
+          const isDrifting = driftActive && Math.abs(steer) > 0.15 && c.speed > 38;
           const turnRate = (c.speed > 4 ? (isDrifting ? 2.85 : 2.15) : 1.0) * (c.speed < -1 ? -1 : 1);
           c.yaw += steer * turnRate * dt;
 
