@@ -114,7 +114,7 @@
   <div id="bottomHud" class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none hidden">
     <div class="glass rounded-2xl px-4 py-2.5 w-60 max-w-[55vw]">
       <div class="flex items-center justify-between text-[11px] font-bold text-slate-300 mb-1">
-        <span>TURBO</span>
+        <span>NOS</span>
         <span id="hudTurboPct">100%</span>
       </div>
       <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden">
@@ -146,7 +146,7 @@
       </div>
     </div>
     <div class="flex flex-col items-end gap-2 pointer-events-auto">
-      <button id="tTurbo" class="w-28 h-14 rounded-2xl bg-amber-400/90 text-slate-950 font-black text-sm tracking-wider shadow-lg active:brightness-110">TURBO</button>
+      <button id="tTurbo" class="w-28 h-14 rounded-2xl bg-amber-400/90 text-slate-950 font-black text-sm tracking-wider shadow-lg active:brightness-110">NOS</button>
       <div class="flex gap-2">
         <button id="tBrake" class="w-14 h-14 rounded-2xl glass text-rose-300 font-black text-xs active:bg-rose-500/40 border border-rose-400/35">REV</button>
         <button id="tGas" class="w-20 h-14 rounded-2xl bg-emerald-500/90 text-slate-950 font-black text-xs tracking-wide shadow-lg active:brightness-110">AUTO</button>
@@ -239,31 +239,31 @@
 
     const TRACKS = [
       {
-        id: 'dusk', name: 'Dusk Ridge', subtitle: 'Sweepers · Dusk', laps: 3, roadWidth: 26,
+        id: 'dusk', name: 'Dusk Ridge', subtitle: 'Sweepers · Dusk', laps: 2, roadWidth: 26,
         skyTop: 0x1e1b4b, skyBot: 0xf97316, fog: 0x3b2f4a, night: false, rain: false, hillAmp: 11,
         quote: 'Sweepers ahead on Dusk Ridge — keep your momentum up.',
         points: [[0, 150], [0, -160], [95, -260], [250, -240], [330, -120], [270, 30], [350, 170], [220, 290], [60, 240], [0, 210]]
       },
       {
-        id: 'harbour', name: 'Harbour Hairpins', subtitle: 'Bends · Rain', laps: 3, roadWidth: 25,
+        id: 'harbour', name: 'Harbour Hairpins', subtitle: 'Bends · Rain', laps: 2, roadWidth: 25,
         skyTop: 0x1e293b, skyBot: 0x64748b, fog: 0x334155, night: false, rain: true, hillAmp: 12,
         quote: 'Rain is slick on Harbour Hairpins — drift smart and hit the green chevrons.',
         points: [[0, 140], [0, -180], [140, -260], [280, -170], [190, -50], [340, 80], [250, 250], [90, 210], [20, 280], [0, 220]]
       },
       {
-        id: 'metro', name: 'Metro Nightway', subtitle: 'Skyline · Night', laps: 3, roadWidth: 27,
+        id: 'metro', name: 'Metro Nightway', subtitle: 'Skyline · Night', laps: 2, roadWidth: 27,
         skyTop: 0x050816, skyBot: 0x1e293b, fog: 0x0b1224, night: true, rain: false, hillAmp: 7,
         quote: 'Lights are out on Metro Nightway. Watch the apexes.',
         points: [[0, 150], [0, -220], [180, -300], [360, -180], [360, 60], [200, 180], [240, 340], [30, 350], [0, 250]]
       },
       {
-        id: 'canyon', name: 'Canyon Sprint', subtitle: 'Rocks · Dusk', laps: 3, roadWidth: 27,
+        id: 'canyon', name: 'Canyon Sprint', subtitle: 'Rocks · Dusk', laps: 2, roadWidth: 27,
         skyTop: 0x27120c, skyBot: 0xea580c, fog: 0x6b3822, night: false, rain: false, hillAmp: 18,
         quote: 'Dusty canyon walls ahead — watch the boulders.',
         points: [[0, 160], [0, -200], [120, -330], [300, -280], [400, -110], [270, 50], [410, 200], [270, 340], [80, 290], [0, 230]]
       },
       {
-        id: 'neon', name: 'Neon Circuit', subtitle: 'Speed · Night', laps: 3, roadWidth: 29,
+        id: 'neon', name: 'Neon Circuit', subtitle: 'Speed · Night', laps: 2, roadWidth: 29,
         skyTop: 0x09041a, skyBot: 0x3b0764, fog: 0x15092b, night: true, rain: false, hillAmp: 10,
         quote: 'Wide sweeping arcs on Neon Circuit. Hit every boost chevron.',
         points: [[0, 160], [0, -240], [200, -330], [410, -210], [430, 60], [320, 270], [120, 320], [-40, 250]]
@@ -293,13 +293,14 @@
     }
 
     // -------------------------------------------------------------------------
-    // Procedural Audio Engine (Multi-Gear + Synth Lead)
+    // Procedural Audio Engine (Multi-Gear, Synth Lead, Horse Neigh & Screeches)
     // -------------------------------------------------------------------------
     const AudioEngine = (() => {
       let ctx = null, master = null, engOsc = null, engSub = null, engFilter = null, engGain = null;
       let windGain = null, screechOsc = null, screechGain = null, noiseBuf = null;
       let enabled = true, synthEnabled = true, wasBoosting = false, popTimer = 0, whooshCooldown = 0;
       let lastGear = 1, synthStepTimer = 0, synthStep = 0;
+      let screechStyleTimer = 0, screechPattern = 0, screechMod = 1.0, neighTimer = 7.5;
       const bassNotes = [55, 55, 65.41, 55, 73.42, 65.41, 49, 55];
       const leadNotes = [440, 523.25, 659.25, 587.33, 783.99, 659.25, 523.25, 493.88];
 
@@ -347,6 +348,64 @@
       function resume() { init(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
       function setEnabled(v) { enabled = v; if (master && ctx) master.gain.setTargetAtTime(v ? 0.26 : 0.0001, ctx.currentTime, 0.05); }
       function setSynthEnabled(v) { synthEnabled = v; }
+
+      function playHorseNeigh(variant = 0) {
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const vib = ctx.createOscillator();
+        const vibGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        const baseFreq = variant === 0 ? 540 : (variant === 1 ? 660 : 480);
+        const dur = variant === 1 ? 0.68 : 0.52;
+
+        osc.frequency.setValueAtTime(baseFreq * 0.72, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.24, now + dur * 0.28);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.58, now + dur);
+
+        vib.type = 'sine';
+        vib.frequency.setValueAtTime(variant === 2 ? 16 : 23, now);
+        vibGain.gain.setValueAtTime(variant === 1 ? 75 : 52, now);
+        vib.connect(vibGain);
+        vibGain.connect(osc.frequency);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1150, now);
+        filter.Q.setValueAtTime(3.2, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.connect(filter); filter.connect(gain); gain.connect(master);
+        osc.start(now); vib.start(now);
+        osc.stop(now + dur + 0.02); vib.stop(now + dur + 0.02);
+      }
+
+      function playScreechBurst(style = 0) {
+        if (!ctx || !enabled || !noiseBuf) return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        if (style === 0) {
+          flt.type = 'bandpass'; flt.Q.value = 7.5;
+          flt.frequency.setValueAtTime(1480, now); flt.frequency.exponentialRampToValueAtTime(1120, now + 0.22);
+          g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        } else if (style === 1) {
+          flt.type = 'highpass'; flt.frequency.setValueAtTime(1950, now);
+          g.gain.setValueAtTime(0.065, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        } else {
+          flt.type = 'bandpass'; flt.Q.value = 11.0;
+          flt.frequency.setValueAtTime(920, now); flt.frequency.linearRampToValueAtTime(1640, now + 0.11); flt.frequency.exponentialRampToValueAtTime(840, now + 0.28);
+          g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        }
+        src.connect(flt); flt.connect(g); g.connect(master);
+        src.start(now); src.stop(now + 0.32);
+      }
 
       function playGearShift() {
         if (!ctx || !enabled) return;
@@ -419,7 +478,7 @@
         src.connect(flt); flt.connect(g); g.connect(master); src.start(now); src.stop(now + 0.38);
       }
 
-      function update(dt, speedNorm, boosting, slip, active) {
+      function update(dt, speedNorm, boosting, slip, active, isHorse = false) {
         whooshCooldown = Math.max(0, whooshCooldown - dt);
         if (!ctx || !enabled) return;
         const now = ctx.currentTime;
@@ -439,7 +498,27 @@
         engFilter.frequency.setTargetAtTime(340 + gearRev * 780 + (boosting ? 460 : 0), now, 0.05);
         engGain.gain.setTargetAtTime(0.055 + gearRev * 0.065, now, 0.05);
         windGain.gain.setTargetAtTime(Math.pow(speedNorm, 1.5) * 0.2, now, 0.08);
-        screechGain.gain.setTargetAtTime(slip > 0.35 && speedNorm > 0.35 ? (slip - 0.3) * 0.11 : 0.001, now, 0.05);
+
+        screechStyleTimer -= dt;
+        if (screechStyleTimer <= 0) {
+          screechStyleTimer = 0.65 + Math.random() * 0.9;
+          screechPattern = (screechPattern + 1 + (Math.random() > 0.5 ? 1 : 0)) % 3;
+          screechMod = screechPattern === 0 ? 0.88 : (screechPattern === 1 ? 1.24 : 1.04);
+          if (slip > 0.42 && speedNorm > 0.35) playScreechBurst(screechPattern);
+        }
+        const screechFreq = (screechPattern === 2 ? 1020 + Math.sin(now * 28) * 260 : 1140) * screechMod;
+        screechOsc.frequency.setTargetAtTime(screechFreq, now, 0.05);
+        screechGain.gain.setTargetAtTime(slip > 0.35 && speedNorm > 0.35 ? (slip - 0.3) * 0.095 : 0.001, now, 0.05);
+
+        if (isHorse) {
+          neighTimer -= dt;
+          if (neighTimer <= 0) {
+            neighTimer = 6.5 + Math.random() * 9.5;
+            const v = Math.floor(Math.random() * 3);
+            playHorseNeigh(v);
+            setRadio('STAR', v === 1 ? '* enthusiastic whinny *' : '* snorts & neighs *', 'text-amber-200', false);
+          }
+        }
 
         if (synthEnabled) {
           synthStepTimer -= dt;
@@ -467,7 +546,7 @@
         } else if (wasBoosting) playDumpValve();
         wasBoosting = boosting;
       }
-      return { init, resume, setEnabled, setSynthEnabled, playRadioChirp, playCountdownBeep, playPadChime, playWhoosh, update };
+      return { init, resume, setEnabled, setSynthEnabled, playRadioChirp, playCountdownBeep, playPadChime, playWhoosh, playHorseNeigh, update };
     })();
 
     // -------------------------------------------------------------------------
@@ -701,7 +780,6 @@
       roadGeo.computeVertexNormals();
       trackGroup.add(new THREE.Mesh(roadGeo, new THREE.MeshLambertMaterial({ map: asphaltTex, vertexColors: true, side: THREE.DoubleSide })));
 
-      // Distant hill mounds filling roadside bends
       const moundMat = new THREE.MeshLambertMaterial({
         color: tr.id === 'canyon' ? 0x6b2810 : (tr.night ? 0x0d241b : 0x155e32)
       });
@@ -719,7 +797,6 @@
         trackGroup.add(mound);
       }
 
-      // Boost chevrons
       const padIndices = [Math.floor(n * 0.16), Math.floor(n * 0.52), Math.floor(n * 0.84)];
       for (const pi of padIndices) {
         const p = trackSamples[pi], next = trackSamples[(pi + 1) % n];
@@ -730,7 +807,6 @@
         boostPads.push({ x: p.x, z: p.y, radius: tr.roadWidth * 0.44, cooldown: 0, mesh: pad });
       }
 
-      // Start/finish strip & arch
       const s0 = trackSamples[0], s1 = trackSamples[1], y0 = trackHeights[0], n0 = trackNormals[0];
       const yaw0 = Math.atan2(s1.x - s0.x, s1.y - s0.y);
       const finishStrip = new THREE.Mesh(new THREE.PlaneGeometry(tr.roadWidth, 5.5), new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide }));
@@ -748,7 +824,6 @@
       banner.position.set(s0.x, y0 + 16, s0.y); banner.rotation.y = yaw0;
       trackGroup.add(banner);
 
-      // Horizon backdrop ring
       const backdropMat = new THREE.MeshBasicMaterial({
         color: tr.night ? 0x0f172a : (tr.id === 'canyon' ? 0x7c2d12 : 0x312e81), fog: true
       });
@@ -760,7 +835,6 @@
         trackGroup.add(bMesh);
       }
 
-      // Textured Scenery
       const isNight = tr.night;
       const treeTrunkMat = new THREE.MeshLambertMaterial({ map: barkTex });
       const treeLeafMat = new THREE.MeshLambertMaterial({ map: leafTex, color: isNight ? 0x4ade80 : 0xffffff });
@@ -879,7 +953,6 @@
       return g;
     }
 
-    // Star — Piebald Cob horse (cream/white with black patches, feathered legs, blue eye)
     function createStarCobMesh() {
       const g = new THREE.Group();
       const creamMat = new THREE.MeshLambertMaterial({ color: 0xf8f4e8 });
@@ -1097,7 +1170,7 @@
 
     function showMenu() {
       state = 'menu'; ghostMesh.visible = false;
-      AudioEngine.update(0.016, 0, false, 0, false);
+      AudioEngine.update(0.016, 0, false, 0, false, false);
       ['countdownBanner', 'pauseModal', 'finishModal', 'topHud', 'bottomHud', 'radioBar', 'touchControls'].forEach(id => document.getElementById(id).classList.add('hidden'));
       document.getElementById('menuModal').classList.remove('hidden');
       renderMenuUI();
@@ -1106,7 +1179,7 @@
     function togglePause(pause) {
       if (pause && state === 'racing') {
         state = 'paused'; keys.left = keys.right = keys.up = keys.down = keys.turbo = keys.drift = false;
-        AudioEngine.update(0.016, 0, false, 0, false);
+        AudioEngine.update(0.016, 0, false, 0, false, false);
         document.getElementById('pauseModal').classList.remove('hidden');
       } else if (!pause && state === 'paused') {
         state = 'racing'; lastNow = performance.now();
@@ -1124,7 +1197,12 @@
       countdownTimer = 3.2; lastCountdownInt = 4; state = 'countdown';
       ['countdownBanner', 'topHud', 'bottomHud', 'radioBar', 'touchControls'].forEach(id => document.getElementById(id).classList.remove('hidden'));
       ['menuModal', 'pauseModal', 'finishModal'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      setRadio('VIPER', TRACKS[currentTrackIdx].quote, 'text-rose-400');
+      if (LIVERIES[currentLiveryIdx].isHorse) {
+        AudioEngine.playHorseNeigh(1);
+        setRadio('STAR', '* excited whinny at the starting gate! *', 'text-amber-200', false);
+      } else {
+        setRadio('VIPER', TRACKS[currentTrackIdx].quote, 'text-rose-400');
+      }
     }
 
     function renderMenuUI() {
@@ -1156,8 +1234,16 @@
       });
     }
 
-    document.getElementById('liveryPrev').addEventListener('click', () => { currentLiveryIdx = (currentLiveryIdx - 1 + LIVERIES.length) % LIVERIES.length; applyPlayerLivery(); });
-    document.getElementById('liveryNext').addEventListener('click', () => { currentLiveryIdx = (currentLiveryIdx + 1) % LIVERIES.length; applyPlayerLivery(); });
+    document.getElementById('liveryPrev').addEventListener('click', () => {
+      currentLiveryIdx = (currentLiveryIdx - 1 + LIVERIES.length) % LIVERIES.length;
+      applyPlayerLivery();
+      if (LIVERIES[currentLiveryIdx].isHorse) { AudioEngine.resume(); AudioEngine.playHorseNeigh(0); }
+    });
+    document.getElementById('liveryNext').addEventListener('click', () => {
+      currentLiveryIdx = (currentLiveryIdx + 1) % LIVERIES.length;
+      applyPlayerLivery();
+      if (LIVERIES[currentLiveryIdx].isHorse) { AudioEngine.resume(); AudioEngine.playHorseNeigh(0); }
+    });
     document.getElementById('btnStart').addEventListener('click', startMission);
     document.getElementById('btnReplay').addEventListener('click', startMission);
     document.getElementById('btnRestartPause').addEventListener('click', startMission);
@@ -1207,6 +1293,7 @@
     function updateRace(dt) {
       raceTime += dt; padBoostTimer = Math.max(0, padBoostTimer - dt);
       const tr = TRACKS[currentTrackIdx], diff = DIFFICULTIES[currentDiffIdx], halfW = tr.roadWidth * 0.5, n = trackSamples.length, pCar = cars[0];
+      const isHorse = LIVERIES[currentLiveryIdx].isHorse;
 
       if (tr.id === 'canyon') {
         ambientDustTimer -= dt;
@@ -1241,6 +1328,7 @@
         if (pad.cooldown <= 0 && Math.hypot(pCar.x - pad.x, pCar.z - pad.z) < pad.radius) {
           pad.cooldown = 1.4; padBoostTimer = 0.95; pCar.speed = Math.min(172, pCar.speed + 26); pCar.turbo = Math.min(100, pCar.turbo + 14);
           AudioEngine.playPadChime();
+          if (isHorse) AudioEngine.playHorseNeigh(2);
         }
       }
 
@@ -1280,17 +1368,22 @@
             lapStartTimes[c.lap] = raceTime;
           }
           c.lap++;
-          if (c.isPlayer && c.lap <= tr.laps) setRadio('K.O.R.E.', c.lap === tr.laps ? 'Final lap! Push everything!' : `Lap ${c.lap} of ${tr.laps} — stay sharp.`, 'text-cyan-300');
+          if (c.isPlayer && c.lap <= tr.laps) {
+            setRadio('K.O.R.E.', c.lap === tr.laps ? 'Final lap! Push everything!' : `Lap ${c.lap} of ${tr.laps} — stay sharp.`, 'text-cyan-300');
+            if (isHorse) AudioEngine.playHorseNeigh(1);
+          }
           if (c.isPlayer && c.lap > tr.laps && !c.finished) {
             c.finished = true; c.finishTime = raceTime;
             const prevBest = bestTimes[tr.id], isRec = typeof prevBest !== 'number' || raceTime < prevBest;
             if (isRec) { bestTimes[tr.id] = raceTime; saveBestTimes(); ghostReplays[tr.id] = currentRunGhost.slice(-900); saveGhostReplays(); }
             const rank = cars.filter(o => o !== c && (o.finished ? o.finishTime < raceTime : o.totalProgress > c.totalProgress)).length + 1;
             state = 'finished';
+            if (isHorse) AudioEngine.playHorseNeigh(1);
             document.getElementById('finishTitle').textContent = `${rank}${rank === 1 ? 'ST' : rank === 2 ? 'ND' : rank === 3 ? 'RD' : 'TH'} PLACE`;
             document.getElementById('finishSub').textContent = `Finish Time: ${fmtTime(raceTime)} · Best: ${fmtTime(bestTimes[tr.id])}`;
+            const lapCount = Math.max(1, tr.laps || 2);
             const lapSummary = [];
-            for (let li = 0; li < tr.laps; li++) lapSummary.push(`L${li + 1}: ${fmtTime(Math.max(0, (lapStartTimes[li + 1] || raceTime) - (lapStartTimes[li] || 0)))}`);
+            for (let li = 0; li < lapCount; li++) lapSummary.push(`L${li + 1}: ${fmtTime(Math.max(0, (lapStartTimes[li + 1] || raceTime) - (lapStartTimes[li] || 0)))}`);
             document.getElementById('finishLaps').textContent = lapSummary.join(' · ');
             document.getElementById('finishRecord').classList.toggle('hidden', !isRec);
             document.getElementById('finishModal').classList.remove('hidden');
@@ -1362,7 +1455,7 @@
         const pitch = Math.atan2(ny - cy, 3.5) * 0.45;
         c.mesh.position.set(c.x, cy, c.z); c.mesh.rotation.set(-pitch, c.yaw, 0);
 
-        if (c.isPlayer && LIVERIES[currentLiveryIdx].isHorse) {
+        if (c.isPlayer && isHorse) {
           const bob = Math.abs(Math.sin(raceTime * (6 + c.speed * 0.14))) * Math.min(0.45, c.speed * 0.004);
           starPlayerMesh.position.set(c.x, cy + bob, c.z);
           starPlayerMesh.rotation.set(-pitch, c.yaw, 0);
@@ -1406,7 +1499,7 @@
       const splitEl = document.getElementById('hudSplit');
       splitEl.textContent = lastSplitText; splitEl.className = `font-mono font-bold ${lastSplitColor}`;
 
-      AudioEngine.update(dt, Math.min(1, Math.max(0, pCar.speed / 128)), playerBoosting, playerSlip, state === 'racing');
+      AudioEngine.update(dt, Math.min(1, Math.max(0, pCar.speed / 128)), playerBoosting, playerSlip, state === 'racing', isHorse);
     }
 
     const hudCanvas = document.getElementById('hudCanvas'), hctx = hudCanvas.getContext('2d');
