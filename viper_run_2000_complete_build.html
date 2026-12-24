@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VIPER RUN 2000 — 3D Arcade Racer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060913;
+      touch-action: none;
+      user-select: none;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .glass {
+      background: rgba(9, 15, 29, 0.76);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    #hudCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer" class="fixed inset-0 z-0"></div>
+  <canvas id="hudCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none hidden">
+    <div class="glass rounded-2xl px-4 py-2 flex items-center gap-4 text-white">
+      <div>
+        <div class="text-[10px] tracking-wider text-slate-400 uppercase">POS</div>
+        <div id="hudPos" class="text-xl font-black text-amber-400 leading-tight">1/4</div>
+      </div>
+      <div>
+        <div class="text-[10px] tracking-wider text-slate-400 uppercase">LAP</div>
+        <div id="hudLap" class="text-xl font-black text-sky-400 leading-tight">1/3</div>
+      </div>
+      <div>
+        <div class="text-[10px] tracking-wider text-slate-400 uppercase">TIME</div>
+        <div id="hudTime" class="text-xl font-black font-mono leading-tight">00.0s</div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnCam" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-sky-500/30">CAM: CHASE</button>
+      <button id="btnPause" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-amber-500/30">PAUSE</button>
+      <button id="btnAudio" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-emerald-500/30">SFX: ON</button>
+      <button id="btnSynth" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-fuchsia-300 text-xs font-bold border border-fuchsia-500/30">SYNTH: ON</button>
+      <button id="btnMenuQuick" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600/40">MENU</button>
+    </div>
+  </div>
+
+  <!-- Countdown Banner -->
+  <div id="countdownBanner" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none hidden">
+    <div id="countdownText" class="text-7xl sm:text-8xl font-black tracking-tight text-amber-400 drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]">3</div>
+  </div>
+
+  <!-- Radio Strip -->
+  <div id="radioBar" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 max-w-xl w-[92%] glass rounded-2xl px-4 py-2 flex items-center gap-3 pointer-events-none hidden">
+    <span id="radioSender" class="text-xs font-black tracking-wider text-rose-400 shrink-0">VIPER</span>
+    <span id="radioMsg" class="text-xs text-slate-200 truncate">Syndicate couriers ahead — stay on the racing line.</span>
+  </div>
+
+  <!-- Bottom HUD -->
+  <div id="bottomHud" class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none hidden">
+    <div class="glass rounded-2xl px-4 py-2.5 w-60 max-w-[55vw]">
+      <div class="flex items-center justify-between text-[11px] font-bold text-slate-300 mb-1">
+        <span>TURBO</span>
+        <span id="hudTurboPct">100%</span>
+      </div>
+      <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+        <div id="hudTurboBar" class="h-full w-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-400 transition-[width] duration-75"></div>
+      </div>
+      <div class="flex items-center justify-between text-[10px] mt-1 font-semibold">
+        <span id="hudSurface" class="text-emerald-300">ASPHALT</span>
+        <span id="hudDrift" class="text-cyan-300 font-bold">DRIFT READY</span>
+        <span id="hudSplit" class="font-mono font-bold text-slate-400">SPLIT --.-</span>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl px-4 py-2 text-white text-right mr-28 sm:mr-32">
+      <div id="hudSpeed" class="text-2xl font-black font-mono leading-none">0</div>
+      <div class="text-[10px] tracking-wider text-slate-400 uppercase mt-0.5">KM/H</div>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touchControls" class="fixed bottom-24 left-3 right-3 z-20 flex justify-between items-end pointer-events-none md:hidden hidden">
+    <div class="flex gap-2 pointer-events-auto">
+      <button id="tLeft" class="w-14 h-14 rounded-2xl glass text-white font-black text-xl active:bg-sky-500/40">◀</button>
+      <button id="tRight" class="w-14 h-14 rounded-2xl glass text-white font-black text-xl active:bg-sky-500/40">▶</button>
+    </div>
+    <div class="flex gap-2 pointer-events-auto">
+      <button id="tDrift" class="px-3.5 h-14 rounded-2xl glass text-cyan-300 font-black text-xs active:bg-cyan-500/40">DRIFT</button>
+      <button id="tTurbo" class="px-4 h-14 rounded-2xl glass text-amber-300 font-black text-xs active:bg-amber-500/40">TURBO</button>
+      <button id="tGas" class="px-5 h-14 rounded-2xl bg-emerald-500/85 text-slate-950 font-black text-sm">GAS</button>
+    </div>
+  </div>
+
+  <!-- Main Menu Modal -->
+  <div id="menuModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
+    <div class="glass rounded-3xl max-w-2xl w-full p-6 text-white shadow-2xl my-auto">
+      <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 mb-4"></div>
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span class="text-[11px] font-bold tracking-[0.22em] text-cyan-300 uppercase">64-Bit Arcade Edition</span>
+        <span class="text-[11px] font-semibold text-slate-400">Three.js WebGL</span>
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent mb-3">
+        VIPER RUN 2000
+      </h1>
+
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-700/60 p-3.5 mb-4">
+        <div class="text-[11px] font-black tracking-wider text-rose-400 uppercase mb-1">● Incoming Comms — Jack "Viper" Cole</div>
+        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          "Syndicate couriers lifted the prototype chassis. Tap <span class="text-cyan-300 font-semibold">C/X</span> to drift and bank turbo, hit the glowing chevron pads, and beat your ghost to the line."
+        </p>
+      </div>
+
+      <!-- Livery Picker -->
+      <div class="mb-3.5">
+        <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-2">Car Livery</div>
+        <div id="liveryList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- AI Difficulty -->
+      <div class="mb-3.5">
+        <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-2">AI Difficulty</div>
+        <div id="diffList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Track Selector -->
+      <div id="trackGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4"></div>
+
+      <button id="btnStart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-base tracking-wide shadow-lg hover:brightness-110 transition">
+        LAUNCH MISSION
+      </button>
+
+      <!-- Rotating 3D Car Preview -->
+      <div class="mt-4 rounded-2xl bg-slate-950/70 border border-slate-800 p-2 flex flex-col items-center">
+        <canvas id="previewCanvas" width="320" height="110" class="w-full max-w-md h-28 rounded-xl"></canvas>
+        <div class="text-[11px] text-slate-400 mt-1">
+          WASD / Arrows = Drive · <span class="text-cyan-300 font-semibold">C / X</span> = Drift · <span class="text-sky-300 font-semibold">SHIFT / SPACE</span> = Turbo · <span class="text-amber-300 font-semibold">P / ESC</span> = Pause
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pauseModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm hidden">
+    <div class="glass rounded-3xl max-w-sm w-full p-6 text-white text-center">
+      <h2 class="text-2xl font-black text-amber-400 mb-2">RACE PAUSED</h2>
+      <p class="text-xs text-slate-300 mb-5">Catch your breath — K.O.R.E. telemetry is on standby.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btnResume" class="w-full py-3 rounded-2xl bg-emerald-400 text-slate-950 font-black">RESUME</button>
+        <button id="btnRestartPause" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-600">RESTART MISSION</button>
+        <button id="btnMenuPause" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold border border-slate-700">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Modal -->
+  <div id="finishModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm hidden">
+    <div class="glass rounded-3xl max-w-md w-full p-6 text-white text-center">
+      <div id="finishRecord" class="text-xs font-black tracking-widest text-emerald-400 uppercase mb-1 hidden">★ New Track Record & Ghost Saved ★</div>
+      <h2 id="finishTitle" class="text-4xl font-black text-amber-400 mb-1">1ST PLACE</h2>
+      <p id="finishSub" class="text-sm text-slate-300 mb-5">Finish Time: 00.0s · Best: 00.0s</p>
+      <div class="flex gap-2.5">
+        <button id="btnReplay" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black">RACE AGAIN</button>
+        <button id="btnFinishMenu" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-600">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // Data & Persistence
+    // -------------------------------------------------------------------------
+    const LIVERIES = [
+      { id: 'midnight', name: 'Midnight', hex: '#0f172a', color: 0x0f172a, accent: 0x38bdf8 },
+      { id: 'viper', name: 'Viper Red', hex: '#ef4444', color: 0xdc2626, accent: 0xfbbf24 },
+      { id: 'cyan', name: 'Cyan', hex: '#06b6d4', color: 0x0891b2, accent: 0xf472b6 },
+      { id: 'gold', name: 'Gold', hex: '#f59e0b', color: 0xd97706, accent: 0x111827 },
+      { id: 'magenta', name: 'Magenta', hex: '#ec4899', color: 0xdb2777, accent: 0x22d3ee }
+    ];
+
+    const DIFFICULTIES = [
+      { id: 'rookie', name: 'Rookie', aiScale: 0.88, rubber: 0.14 },
+      { id: 'pro', name: 'Pro', aiScale: 0.97, rubber: 0.22 },
+      { id: 'syndicate', name: 'Syndicate', aiScale: 1.05, rubber: 0.30 }
+    ];
+
+    const TRACKS = [
+      {
+        id: 'dusk',
+        name: 'Dusk Ridge',
+        subtitle: 'Fast sweepers · Dusk',
+        laps: 3,
+        roadWidth: 26,
+        skyTop: 0x1e1b4b,
+        skyBot: 0xf97316,
+        fog: 0x3b2f4a,
+        night: false,
+        quote: 'Sweepers ahead on Dusk Ridge — keep your momentum up.',
+        points: [
+          [0, 0], [0, -160], [95, -260], [250, -240], [330, -120],
+          [270, 30], [350, 170], [220, 290], [60, 240], [-30, 120]
+        ]
+      },
+      {
+        id: 'harbour',
+        name: 'Harbour Hairpins',
+        subtitle: 'Tight bends · Sunset',
+        laps: 3,
+        roadWidth: 25,
+        skyTop: 0x311042,
+        skyBot: 0xfb7185,
+        fog: 0x4c1d45,
+        night: false,
+        quote: 'Hairpins bite hard here. Drift to bank extra turbo.',
+        points: [
+          [0, 0], [0, -180], [140, -260], [280, -170], [190, -50],
+          [340, 80], [250, 250], [90, 210], [40, 330], [-110, 220]
+        ]
+      },
+      {
+        id: 'metro',
+        name: 'Metro Nightway',
+        subtitle: 'City skyline · Night',
+        laps: 3,
+        roadWidth: 27,
+        skyTop: 0x050816,
+        skyBot: 0x1e293b,
+        fog: 0x0b1224,
+        night: true,
+        quote: 'Lights are out on Metro Nightway. Watch the apexes.',
+        points: [
+          [0, 0], [0, -220], [180, -300], [360, -180], [360, 60],
+          [200, 180], [240, 340], [30, 350], [-80, 180]
+        ]
+      },
+      {
+        id: 'canyon',
+        name: 'Canyon Sprint',
+        subtitle: 'Rock walls · Dusk',
+        laps: 3,
+        roadWidth: 26,
+        skyTop: 0x27120c,
+        skyBot: 0xea580c,
+        fog: 0x4a2013,
+        night: false,
+        quote: 'Tight canyon rock walls — do not scrape the inside.',
+        points: [
+          [0, 0], [-40, -200], [110, -330], [290, -280], [390, -110],
+          [260, 40], [410, 190], [280, 340], [70, 280]
+        ]
+      },
+      {
+        id: 'neon',
+        name: 'Neon Circuit',
+        subtitle: 'High speed · Night',
+        laps: 3,
+        roadWidth: 28,
+        skyTop: 0x09041a,
+        skyBot: 0x3b0764,
+        fog: 0x15092b,
+        night: true,
+        quote: 'Full throttle on Neon Circuit. Use every boost pad.',
+        points: [
+          [0, 0], [0, -260], [220, -340], [420, -200], [400, 110],
+          [210, 260], [40, 210], [-90, 320], [-140, 130]
+        ]
+      }
+    ];
+
+    const BEST_KEY = 'viper_run_2000_best_v1';
+    const GHOST_KEY = 'viper_run_2000_ghosts_v1';
+    let currentTrackIdx = 0;
+    let currentLiveryIdx = 0;
+    let currentDiffIdx = 1;
+
+    let bestTimes = {};
+    let ghostReplays = {};
+    try {
+      bestTimes = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
+      ghostReplays = JSON.parse(localStorage.getItem(GHOST_KEY) || '{}') || {};
+    } catch (_) {}
+
+    function saveBestTimes() {
+      try { localStorage.setItem(BEST_KEY, JSON.stringify(bestTimes)); } catch (_) {}
+    }
+    function saveGhostReplays() {
+      try { localStorage.setItem(GHOST_KEY, JSON.stringify(ghostReplays)); } catch (_) {}
+    }
+    function fmtTime(t) {
+      if (typeof t !== 'number' || !isFinite(t)) return '--.-';
+      const mins = Math.floor(t / 60);
+      const secs = (t % 60).toFixed(1).padStart(4, '0');
+      return mins > 0 ? `${mins}:${secs}` : `${secs}s`;
+    }
+
+    // -------------------------------------------------------------------------
+    // Procedural Audio Engine
+    // -------------------------------------------------------------------------
+    const AudioEngine = (() => {
+      let ctx = null, master = null, engOsc = null, engSub = null, engGain = null;
+      let windGain = null, screechOsc = null, screechGain = null, noiseBuf = null;
+      let enabled = true, synthEnabled = true, wasBoosting = false, popTimer = 0, whooshCooldown = 0;
+      let synthStepTimer = 0, synthStep = 0;
+      const bassNotes = [55, 55, 65.41, 55, 73.42, 65.41, 49, 55];
+
+      function init() {
+        if (ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.25;
+        master.connect(ctx.destination);
+
+        const len = ctx.sampleRate * 1.5;
+        noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+        engOsc = ctx.createOscillator();
+        engSub = ctx.createOscillator();
+        engGain = ctx.createGain();
+        engOsc.type = 'sawtooth';
+        engSub.type = 'triangle';
+        engGain.gain.value = 0.001;
+        engOsc.connect(engGain);
+        engSub.connect(engGain);
+        engGain.connect(master);
+        engOsc.start();
+        engSub.start();
+
+        const windSrc = ctx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+        const windFilter = ctx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 520;
+        windGain = ctx.createGain();
+        windGain.gain.value = 0.001;
+        windSrc.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(master);
+        windSrc.start();
+
+        screechOsc = ctx.createOscillator();
+        screechOsc.type = 'sine';
+        screechOsc.frequency.value = 1180;
+        screechGain = ctx.createGain();
+        screechGain.gain.value = 0.001;
+        screechOsc.connect(screechGain);
+        screechGain.connect(master);
+        screechOsc.start();
+      }
+
+      function resume() {
+        init();
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+      }
+
+      function setEnabled(v) {
+        enabled = v;
+        if (master && ctx) master.gain.setTargetAtTime(v ? 0.25 : 0.0001, ctx.currentTime, 0.05);
+      }
+
+      function setSynthEnabled(v) {
+        synthEnabled = v;
+      }
+
+      function playRadioChirp(isViper = true) {
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime;
+        const freqs = isViper ? [920, 1340, 780] : [1480, 1120, 1760];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'square';
+          const t0 = now + idx * 0.045;
+          osc.frequency.setValueAtTime(f, t0);
+          g.gain.setValueAtTime(0.045, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
+          osc.connect(g); g.connect(master);
+          osc.start(t0); osc.stop(t0 + 0.045);
+        });
+      }
+
+      function playCountdownBeep(go = false) {
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(go ? 880 : 440, now);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + (go ? 0.28 : 0.14));
+        osc.connect(g); g.connect(master);
+        osc.start(now); osc.stop(now + (go ? 0.3 : 0.16));
+      }
+
+      function playPadChime() {
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1040, now + 0.18);
+        g.gain.setValueAtTime(0.09, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(g); g.connect(master);
+        osc.start(now); osc.stop(now + 0.22);
+      }
+
+      function playTurboPop() {
+        if (!ctx || !enabled || !noiseBuf) return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(950 + Math.random() * 500, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        src.connect(flt); flt.connect(g); g.connect(master);
+        src.start(now); src.stop(now + 0.09);
+      }
+
+      function playDumpValve() {
+        if (!ctx || !enabled || !noiseBuf) return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'highpass';
+        flt.frequency.setValueAtTime(2400, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        src.connect(flt); flt.connect(g); g.connect(master);
+        src.start(now); src.stop(now + 0.24);
+      }
+
+      function playWhoosh(intensity = 0.7) {
+        if (!ctx || !enabled || !noiseBuf || whooshCooldown > 0) return;
+        whooshCooldown = 0.22;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(380, now);
+        flt.frequency.exponentialRampToValueAtTime(1400, now + 0.14);
+        flt.frequency.exponentialRampToValueAtTime(290, now + 0.34);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.13 * intensity, now + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        src.connect(flt); flt.connect(g); g.connect(master);
+        src.start(now); src.stop(now + 0.38);
+      }
+
+      function update(dt, speedNorm, boosting, slip, active) {
+        whooshCooldown = Math.max(0, whooshCooldown - dt);
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime;
+        if (!active) {
+          engGain.gain.setTargetAtTime(0.001, now, 0.08);
+          windGain.gain.setTargetAtTime(0.001, now, 0.08);
+          screechGain.gain.setTargetAtTime(0.001, now, 0.08);
+          return;
+        }
+        const rpmFreq = 58 + speedNorm * 165 + (boosting ? 42 : 0);
+        engOsc.frequency.setTargetAtTime(rpmFreq, now, 0.05);
+        engSub.frequency.setTargetAtTime(rpmFreq * 0.5, now, 0.05);
+        engGain.gain.setTargetAtTime(0.08 + speedNorm * 0.11, now, 0.06);
+        windGain.gain.setTargetAtTime(Math.pow(speedNorm, 1.5) * 0.22, now, 0.08);
+        screechGain.gain.setTargetAtTime(slip > 0.35 && speedNorm > 0.35 ? (slip - 0.3) * 0.12 : 0.001, now, 0.05);
+
+        if (synthEnabled) {
+          synthStepTimer -= dt;
+          if (synthStepTimer <= 0) {
+            synthStepTimer = 0.19;
+            const note = bassNotes[synthStep % bassNotes.length];
+            synthStep++;
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(note, now);
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(340 + speedNorm * 680 + (boosting ? 450 : 0), now);
+            g.gain.setValueAtTime(0.065, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(flt); flt.connect(g); g.connect(master);
+            osc.start(now); osc.stop(now + 0.17);
+          }
+        }
+
+        if (boosting) {
+          popTimer -= dt;
+          if (popTimer <= 0) {
+            popTimer = 0.12 + Math.random() * 0.09;
+            playTurboPop();
+          }
+        } else if (wasBoosting) {
+          playDumpValve();
+        }
+        wasBoosting = boosting;
+      }
+
+      return { init, resume, setEnabled, setSynthEnabled, playRadioChirp, playCountdownBeep, playPadChime, playWhoosh, update };
+    })();
+
+    // -------------------------------------------------------------------------
+    // Three.js Scene & Procedural Textures
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('gameContainer');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 1600);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
+    scene.add(hemiLight);
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.95);
+    dirLight.position.set(160, 260, 120);
+    scene.add(dirLight);
+
+    // Procedural Asphalt Texture
+    const asphaltCanvas = document.createElement('canvas');
+    asphaltCanvas.width = 256;
+    asphaltCanvas.height = 256;
+    const actx = asphaltCanvas.getContext('2d');
+    actx.fillStyle = '#334155';
+    actx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6500; i++) {
+      const v = 35 + Math.floor(Math.random() * 48);
+      actx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
+      actx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    const asphaltTex = new THREE.CanvasTexture(asphaltCanvas);
+    asphaltTex.wrapS = THREE.RepeatWrapping;
+    asphaltTex.wrapT = THREE.RepeatWrapping;
+
+    // Ground plane
+    const groundMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3600, 3600),
+      new THREE.MeshLambertMaterial({ color: 0x14532d })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.3;
+    scene.add(groundMesh);
+
+    const trackGroup = new THREE.Group();
+    scene.add(trackGroup);
+
+    let trackSamples = [];
+    let trackNormals = [];
+    let sceneryProps = [];
+    let boostPads = [];
+
+    function buildClosedSpline(pts, count = 260) {
+      const vecs = pts.map(([x, z]) => new THREE.Vector2(x, z));
+      vecs.push(vecs[0].clone());
+      const curve = new THREE.SplineCurve(vecs);
+      return curve.getSpacedPoints(count);
+    }
+
+    function rebuildTrack(trackIdx) {
+      while (trackGroup.children.length > 0) {
+        trackGroup.remove(trackGroup.children[0]);
+      }
+      sceneryProps = [];
+      boostPads = [];
+
+      const tr = TRACKS[trackIdx];
+      scene.background = new THREE.Color(tr.skyBot);
+      scene.fog = new THREE.FogExp2(tr.fog, 0.00145);
+      groundMesh.material.color.setHex(tr.night ? 0x0f291e : 0x166534);
+
+      trackSamples = buildClosedSpline(tr.points, 280);
+      const n = trackSamples.length;
+      trackNormals = [];
+
+      for (let i = 0; i < n; i++) {
+        const prev = trackSamples[(i - 1 + n) % n];
+        const next = trackSamples[(i + 1) % n];
+        const tx = next.x - prev.x;
+        const tz = next.y - prev.y;
+        const len = Math.hypot(tx, tz) || 1;
+        trackNormals.push({ x: -tz / len, y: tx / len });
+      }
+
+      const halfW = tr.roadWidth * 0.5;
+      const curbW = 4.2;
+      const positions = [];
+      const colors = [];
+      const uvs = [];
+      const indices = [];
+
+      let arcLen = 0;
+      for (let i = 0; i < n; i++) {
+        const p = trackSamples[i];
+        const nm = trackNormals[i];
+        if (i > 0) {
+          const prev = trackSamples[i - 1];
+          arcLen += Math.hypot(p.x - prev.x, p.y - prev.y);
+        }
+        const vCoord = arcLen / 28;
+
+        const outerR = { x: p.x + nm.x * (halfW + curbW), z: p.y + nm.y * (halfW + curbW) };
+        const roadR  = { x: p.x + nm.x * halfW, z: p.y + nm.y * halfW };
+        const roadL  = { x: p.x - nm.x * halfW, z: p.y - nm.y * halfW };
+        const outerL = { x: p.x - nm.x * (halfW + curbW), z: p.y - nm.y * (halfW + curbW) };
+
+        const isRed = Math.floor(i / 4) % 2 === 0;
+        const curbCol = isRed ? [0.95, 0.25, 0.25] : [0.96, 0.96, 0.96];
+        const roadCol = [0.85, 0.87, 0.9];
+
+        const strip = [
+          { pt: outerR, col: curbCol, u: 0 },
+          { pt: roadR,  col: curbCol, u: 0.12 },
+          { pt: roadR,  col: roadCol, u: 0.14 },
+          { pt: roadL,  col: roadCol, u: 0.86 },
+          { pt: roadL,  col: curbCol, u: 0.88 },
+          { pt: outerL, col: curbCol, u: 1.0 }
+        ];
+
+        for (const s of strip) {
+          positions.push(s.pt.x, 0.05, s.pt.z);
+          colors.push(s.col[0], s.col[1], s.col[2]);
+          uvs.push(s.u, vCoord);
+        }
+      }
+
+      const stride = 6;
+      for (let i = 0; i < n; i++) {
+        const nextI = (i + 1) % n;
+        const baseA = i * stride;
+        const baseB = nextI * stride;
+        for (let k = 0; k < stride - 1; k++) {
+          const a0 = baseA + k;
+          const a1 = baseA + k + 1;
+          const b0 = baseB + k;
+          const b1 = baseB + k + 1;
+          indices.push(a0, b0, a1, a1, b0, b1);
+        }
+      }
+
+      const roadGeo = new THREE.BufferGeometry();
+      roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      roadGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      roadGeo.setIndex(indices);
+      roadGeo.computeVertexNormals();
+
+      const roadMesh = new THREE.Mesh(
+        roadGeo,
+        new THREE.MeshLambertMaterial({ map: asphaltTex, vertexColors: true, side: THREE.DoubleSide })
+      );
+      trackGroup.add(roadMesh);
+
+      // Glowing chevron boost pads
+      const padIndices = [Math.floor(n * 0.16), Math.floor(n * 0.52), Math.floor(n * 0.84)];
+      const padMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide });
+      for (const pi of padIndices) {
+        const p = trackSamples[pi];
+        const next = trackSamples[(pi + 1) % n];
+        const pad = new THREE.Mesh(new THREE.PlaneGeometry(tr.roadWidth * 0.52, 7.5), padMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.rotation.z = -Math.atan2(next.x - p.x, next.y - p.y);
+        pad.position.set(p.x, 0.16, p.y);
+        trackGroup.add(pad);
+        boostPads.push({ x: p.x, z: p.y, radius: tr.roadWidth * 0.42, cooldown: 0 });
+      }
+
+      // Start/finish checkered strip + twin arch pillars
+      const s0 = trackSamples[0];
+      const s1 = trackSamples[1];
+      const n0 = trackNormals[0];
+      const yaw0 = Math.atan2(s1.x - s0.x, s1.y - s0.y);
+      const finishStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(tr.roadWidth, 5.5),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })
+      );
+      finishStrip.rotation.x = -Math.PI / 2;
+      finishStrip.rotation.z = -yaw0;
+      finishStrip.position.set(s0.x, 0.14, s0.y);
+      trackGroup.add(finishStrip);
+
+      const pillarMat = new THREE.MeshLambertMaterial({ color: 0x0ea5e9 });
+      for (const side of [-1, 1]) {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 16, 2.2), pillarMat);
+        pillar.position.set(s0.x + n0.x * (halfW + 1.5) * side, 8, s0.y + n0.y * (halfW + 1.5) * side);
+        trackGroup.add(pillar);
+      }
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(tr.roadWidth + 5, 2.6, 1.4), pillarMat);
+      banner.position.set(s0.x, 16, s0.y);
+      banner.rotation.y = yaw0;
+      trackGroup.add(banner);
+
+      // Scenery: trees, houses, canyon rocks, streetlights
+      const isNight = tr.night;
+      const treeTrunkMat = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+      const treeLeafMat = new THREE.MeshLambertMaterial({ color: isNight ? 0x14532d : 0x166534 });
+      const houseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const roofMat = new THREE.MeshLambertMaterial({ color: 0x7c2d12 });
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const rockMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      const lampPostMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+      const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      for (let i = 0; i < n; i += 4) {
+        const p = trackSamples[i];
+        const nm = trackNormals[i];
+        for (const side of [-1, 1]) {
+          const dist = halfW + 14 + ((i * 17 + (side > 0 ? 7 : 3)) % 28);
+          const x = p.x + nm.x * dist * side;
+          const z = p.y + nm.y * dist * side;
+          sceneryProps.push({ x, z });
+
+          if (tr.id === 'canyon' && i % 8 === 0) {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(9 + (i % 6), 0), rockMat);
+            rock.scale.set(1.2, 1.5, 1.0);
+            rock.position.set(p.x + nm.x * (halfW + 6.5) * side, 6, p.y + nm.y * (halfW + 6.5) * side);
+            trackGroup.add(rock);
+          }
+
+          if (isNight && i % 8 === 0) {
+            const house = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 9), houseMat);
+            body.position.y = 3.5;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 4.6, 4), roofMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.position.y = 9.2;
+            const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 9.2), winMat);
+            win.position.y = 4.2;
+            house.add(body, roof, win);
+            house.position.set(x, 0, z);
+            trackGroup.add(house);
+          } else {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 4, 6), treeTrunkMat);
+            trunk.position.y = 2;
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(4.6, 13, 7), treeLeafMat);
+            crown.position.y = 10;
+            tree.add(trunk, crown);
+            tree.position.set(x, 0, z);
+            trackGroup.add(tree);
+          }
+
+          if (isNight && i % 12 === 0) {
+            const lamp = new THREE.Group();
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 12, 6), lampPostMat);
+            post.position.y = 6;
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 8), lampBulbMat);
+            bulb.position.set(-nm.x * 2.2 * side, 12.2, -nm.y * 2.2 * side);
+            lamp.add(post, bulb);
+            lamp.position.set(p.x + nm.x * (halfW + 4.8) * side, 0, p.y + nm.y * (halfW + 4.8) * side);
+            trackGroup.add(lamp);
+          }
+        }
+      }
+    }
+
+    function createCarMesh(colorHex, accentHex = 0x38bdf8, withHeadlights = false) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.25, 6.2), new THREE.MeshLambertMaterial({ color: colorHex }));
+      body.position.y = 1.0;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.9, 2.8), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+      cabin.position.set(0, 1.9, -0.3);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 1.1), new THREE.MeshLambertMaterial({ color: accentHex }));
+      wing.position.set(0, 1.85, -2.7);
+      g.add(body, cabin, wing);
+
+      const wheelGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.65, 10);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+      for (const [wx, wz] of [[-1.75, 1.9], [1.75, 1.9], [-1.75, -1.9], [1.75, -1.9]]) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(wx, 0.75, wz);
+        g.add(w);
+      }
+
+      if (withHeadlights) {
+        const lensMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+        for (const hx of [-1.05, 1.05]) {
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.35, 0.25), lensMat);
+          lens.position.set(hx, 1.05, 3.15);
+          g.add(lens);
+        }
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 22), beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.set(0, 0.12, 13.5);
+        g.add(beam);
+      }
+      return g;
+    }
+
+    const cars = [
+      { isPlayer: true, name: 'VIPER', color: 0x0f172a, accent: 0x38bdf8, aiLane: 0, aiTargetSpeed: 112 },
+      { isPlayer: false, name: 'K.O.R.E.', color: 0xef4444, accent: 0xfbbf24, aiLane: -5.5, aiTargetSpeed: 109 },
+      { isPlayer: false, name: 'SYNDICATE-2', color: 0xa855f7, accent: 0x22d3ee, aiLane: 5.5, aiTargetSpeed: 105 },
+      { isPlayer: false, name: 'SYNDICATE-3', color: 0xeab308, accent: 0xef4444, aiLane: 0, aiTargetSpeed: 101 }
+    ].map((cfg) => {
+      const mesh = createCarMesh(cfg.color, cfg.accent, cfg.isPlayer);
+      scene.add(mesh);
+      return {
+        ...cfg,
+        mesh,
+        x: 0, z: 0, yaw: 0, speed: 0,
+        segIdx: 0, lap: 1, totalProgress: 0,
+        turbo: 100, finished: false, finishTime: 0
+      };
+    });
+
+    function applyPlayerLivery() {
+      const liv = LIVERIES[currentLiveryIdx];
+      cars[0].mesh.children[0].material.color.setHex(liv.color);
+      cars[0].mesh.children[2].material.color.setHex(liv.accent);
+    }
+
+    // Ghost car replay mesh
+    const ghostMesh = createCarMesh(0x38bdf8, 0xe0f2fe, false);
+    ghostMesh.traverse((obj) => {
+      if (obj.material) {
+        obj.material = obj.material.clone();
+        obj.material.transparent = true;
+        obj.material.opacity = 0.34;
+      }
+    });
+    ghostMesh.visible = false;
+    scene.add(ghostMesh);
+    let currentRunGhost = [];
+    let ghostSampleTimer = 0;
+
+    // Particles
+    const particles = [];
+    const pGeo = new THREE.BoxGeometry(0.65, 0.65, 0.65);
+    function spawnParticle(x, y, z, vx, vy, vz, colorHex, life = 0.4) {
+      const mesh = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 }));
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      particles.push({ mesh, vx, vy, vz, life, maxLife: life });
+    }
+    function clearParticles() {
+      while (particles.length) {
+        const p = particles.pop();
+        scene.remove(p.mesh);
+      }
+    }
+
+    function nearestSample(x, z) {
+      let bestIdx = 0;
+      let bestD2 = Infinity;
+      for (let i = 0; i < trackSamples.length; i++) {
+        const dx = x - trackSamples[i].x;
+        const dz = z - trackSamples[i].y;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+      }
+      return { idx: bestIdx, dist: Math.sqrt(bestD2) };
+    }
+
+    function resetCars() {
+      clearParticles();
+      const n = trackSamples.length;
+      cars.forEach((c, i) => {
+        const idx = (n - 4 - i * 3 + n) % n;
+        const p = trackSamples[idx];
+        const next = trackSamples[(idx + 1) % n];
+        const nm = trackNormals[idx];
+        const laneOffset = (i % 2 === 0 ? -1 : 1) * 4.5;
+        c.x = p.x + nm.x * laneOffset;
+        c.z = p.y + nm.y * laneOffset;
+        c.yaw = Math.atan2(next.x - p.x, next.y - p.y);
+        c.speed = 0;
+        c.segIdx = idx;
+        c.lap = 1;
+        c.totalProgress = idx;
+        c.turbo = 100;
+        c.finished = false;
+        c.finishTime = 0;
+        c.mesh.position.set(c.x, 0, c.z);
+        c.mesh.rotation.y = c.yaw;
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Game State & Controls
+    // -------------------------------------------------------------------------
+    let state = 'menu'; // menu | countdown | racing | paused | finished
+    let camMode = 'chase';
+    let raceTime = 0;
+    let countdownTimer = 0;
+    let lastCountdownInt = 4;
+    let lapStartTimes = [0];
+    let bestLapTimes = [];
+    let lastSplitText = 'SPLIT --.-';
+    let lastSplitColor = 'text-slate-400';
+    let lastNow = performance.now();
+    let playerBoostingHud = false;
+    let driftCharge = 0;
+    let padBoostTimer = 0;
+
+    const keys = { left: false, right: false, up: false, down: false, turbo: false, drift: false };
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (state === 'racing') togglePause(true);
+        else if (state === 'paused') togglePause(false);
+        return;
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') keys.turbo = true;
+      if (e.code === 'KeyC' || e.code === 'KeyX') keys.drift = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') keys.turbo = false;
+      if (e.code === 'KeyC' || e.code === 'KeyX') keys.drift = false;
+    });
+
+    function bindHold(id, key) {
+      const el = document.getElementById(id);
+      const on = (ev) => { ev.preventDefault(); AudioEngine.resume(); keys[key] = true; };
+      const off = (ev) => { ev.preventDefault(); keys[key] = false; };
+      el.addEventListener('pointerdown', on);
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointerleave', off);
+      el.addEventListener('pointercancel', off);
+    }
+    bindHold('tLeft', 'left');
+    bindHold('tRight', 'right');
+    bindHold('tGas', 'up');
+    bindHold('tDrift', 'drift');
+    bindHold('tTurbo', 'turbo');
+
+    function setRadio(sender, msg, colorClass = 'text-rose-400', chirp = true) {
+      const s = document.getElementById('radioSender');
+      s.textContent = sender;
+      s.className = `text-xs font-black tracking-wider shrink-0 ${colorClass}`;
+      document.getElementById('radioMsg').textContent = msg;
+      if (chirp) AudioEngine.playRadioChirp(sender === 'VIPER');
+    }
+
+    function showMenu() {
+      state = 'menu';
+      ghostMesh.visible = false;
+      AudioEngine.update(0.016, 0, false, 0, false);
+      document.getElementById('countdownBanner').classList.add('hidden');
+      document.getElementById('menuModal').classList.remove('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('finishModal').classList.add('hidden');
+      document.getElementById('topHud').classList.add('hidden');
+      document.getElementById('bottomHud').classList.add('hidden');
+      document.getElementById('radioBar').classList.add('hidden');
+      document.getElementById('touchControls').classList.add('hidden');
+      renderMenuUI();
+    }
+
+    function togglePause(pause) {
+      if (pause && state === 'racing') {
+        state = 'paused';
+        keys.left = keys.right = keys.up = keys.down = keys.turbo = keys.drift = false;
+        AudioEngine.update(0.016, 0, false, 0, false);
+        document.getElementById('pauseModal').classList.remove('hidden');
+      } else if (!pause && state === 'paused') {
+        state = 'racing';
+        lastNow = performance.now();
+        document.getElementById('pauseModal').classList.add('hidden');
+      }
+    }
+
+    function startMission() {
+      AudioEngine.resume();
+      rebuildTrack(currentTrackIdx);
+      applyPlayerLivery();
+      resetCars();
+      raceTime = 0;
+      driftCharge = 0;
+      padBoostTimer = 0;
+      lapStartTimes = [0];
+      bestLapTimes = [];
+      lastSplitText = 'SPLIT --.-';
+      lastSplitColor = 'text-slate-400';
+      currentRunGhost = [];
+      ghostSampleTimer = 0;
+      const saved = ghostReplays[TRACKS[currentTrackIdx].id];
+      ghostMesh.visible = Array.isArray(saved) && saved.length > 1;
+      countdownTimer = 3.2;
+      lastCountdownInt = 4;
+      state = 'countdown';
+      document.getElementById('countdownBanner').classList.remove('hidden');
+      document.getElementById('menuModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('finishModal').classList.add('hidden');
+      document.getElementById('topHud').classList.remove('hidden');
+      document.getElementById('bottomHud').classList.remove('hidden');
+      document.getElementById('radioBar').classList.remove('hidden');
+      document.getElementById('touchControls').classList.remove('hidden');
+      setRadio('VIPER', TRACKS[currentTrackIdx].quote, 'text-rose-400');
+    }
+
+    function renderMenuUI() {
+      const livWrap = document.getElementById('liveryList');
+      livWrap.innerHTML = '';
+      LIVERIES.forEach((lv, i) => {
+        const b = document.createElement('button');
+        b.className = `px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${i === currentLiveryIdx ? 'bg-slate-800 border-cyan-400 text-white' : 'bg-slate-900/70 border-slate-700/60 text-slate-300'}`;
+        b.innerHTML = `<span class="w-3 h-3 rounded-full" style="background:${lv.hex}"></span>${lv.name}`;
+        b.onclick = () => { currentLiveryIdx = i; applyPlayerLivery(); renderMenuUI(); };
+        livWrap.appendChild(b);
+      });
+
+      const diffWrap = document.getElementById('diffList');
+      diffWrap.innerHTML = '';
+      DIFFICULTIES.forEach((df, i) => {
+        const b = document.createElement('button');
+        b.className = `px-3 py-1.5 rounded-xl text-xs font-bold border ${i === currentDiffIdx ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-900/70 border-slate-700/60 text-slate-300'}`;
+        b.textContent = df.name;
+        b.onclick = () => { currentDiffIdx = i; renderMenuUI(); };
+        diffWrap.appendChild(b);
+      });
+
+      const grid = document.getElementById('trackGrid');
+      grid.innerHTML = '';
+      TRACKS.forEach((tr, i) => {
+        const card = document.createElement('button');
+        card.className = `text-left rounded-2xl p-3 border transition ${i === currentTrackIdx ? 'bg-slate-800/95 border-cyan-400 text-white' : 'bg-slate-900/70 border-slate-700/60 text-slate-300 hover:border-slate-500'}`;
+        card.innerHTML = `
+          <div class="font-black text-sm">${tr.name}</div>
+          <div class="text-[11px] text-slate-400">${tr.subtitle}</div>
+          <div class="text-[11px] font-mono text-amber-300 mt-1">Best: ${fmtTime(bestTimes[tr.id])}</div>
+        `;
+        card.onclick = () => { currentTrackIdx = i; rebuildTrack(i); renderMenuUI(); };
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById('btnStart').addEventListener('click', startMission);
+    document.getElementById('btnReplay').addEventListener('click', startMission);
+    document.getElementById('btnRestartPause').addEventListener('click', startMission);
+    document.getElementById('btnResume').addEventListener('click', () => togglePause(false));
+    document.getElementById('btnPause').addEventListener('click', () => togglePause(true));
+    document.getElementById('btnMenuQuick').addEventListener('click', showMenu);
+    document.getElementById('btnMenuPause').addEventListener('click', showMenu);
+    document.getElementById('btnFinishMenu').addEventListener('click', showMenu);
+
+    document.getElementById('btnCam').addEventListener('click', () => {
+      camMode = camMode === 'chase' ? 'top' : 'chase';
+      document.getElementById('btnCam').textContent = camMode === 'chase' ? 'CAM: CHASE' : 'CAM: TOP';
+    });
+
+    let sfxOn = true;
+    document.getElementById('btnAudio').addEventListener('click', () => {
+      sfxOn = !sfxOn;
+      AudioEngine.resume();
+      AudioEngine.setEnabled(sfxOn);
+      document.getElementById('btnAudio').textContent = `SFX: ${sfxOn ? 'ON' : 'OFF'}`;
+    });
+
+    let synthOn = true;
+    document.getElementById('btnSynth').addEventListener('click', () => {
+      synthOn = !synthOn;
+      AudioEngine.resume();
+      AudioEngine.setSynthEnabled(synthOn);
+      document.getElementById('btnSynth').textContent = `SYNTH: ${synthOn ? 'ON' : 'OFF'}`;
+    });
+
+    // -------------------------------------------------------------------------
+    // Rotating 3D Preview Renderer
+    // -------------------------------------------------------------------------
+    const prevCanvas = document.getElementById('previewCanvas');
+    const prevRenderer = new THREE.WebGLRenderer({ canvas: prevCanvas, antialias: true, alpha: true });
+    prevRenderer.setSize(prevCanvas.width, prevCanvas.height, false);
+    const prevScene = new THREE.Scene();
+    const prevCam = new THREE.PerspectiveCamera(42, prevCanvas.width / prevCanvas.height, 0.1, 100);
+    prevCam.position.set(0, 3.8, 9.5);
+    prevCam.lookAt(0, 1.0, 0);
+    prevScene.add(new THREE.AmbientLight(0xffffff, 1.0));
+    const prevDir = new THREE.DirectionalLight(0xfff7ed, 1.2);
+    prevDir.position.set(6, 10, 8);
+    prevScene.add(prevDir);
+    const prevCar = createCarMesh(LIVERIES[0].color, LIVERIES[0].accent, false);
+    prevScene.add(prevCar);
+
+    // -------------------------------------------------------------------------
+    // Simulation & HUD
+    // -------------------------------------------------------------------------
+    function updateRace(dt) {
+      raceTime += dt;
+      padBoostTimer = Math.max(0, padBoostTimer - dt);
+      const tr = TRACKS[currentTrackIdx];
+      const diff = DIFFICULTIES[currentDiffIdx];
+      const halfW = tr.roadWidth * 0.5;
+      const n = trackSamples.length;
+
+      const pCar = cars[0];
+
+      // Chevron boost pads
+      for (const pad of boostPads) {
+        pad.cooldown = Math.max(0, pad.cooldown - dt);
+        if (pad.cooldown <= 0 && Math.hypot(pCar.x - pad.x, pCar.z - pad.z) < pad.radius) {
+          pad.cooldown = 1.4;
+          padBoostTimer = 0.95;
+          pCar.speed = Math.min(172, pCar.speed + 26);
+          pCar.turbo = Math.min(100, pCar.turbo + 14);
+          AudioEngine.playPadChime();
+        }
+      }
+
+      // Ghost replay record & playback
+      ghostSampleTimer -= dt;
+      if (ghostSampleTimer <= 0) {
+        ghostSampleTimer = 0.1;
+        currentRunGhost.push({ t: raceTime, x: pCar.x, z: pCar.z, yaw: pCar.yaw });
+      }
+      const savedGhost = ghostReplays[tr.id];
+      if (Array.isArray(savedGhost) && savedGhost.length > 1) {
+        ghostMesh.visible = true;
+        let gIdx = 0;
+        while (gIdx < savedGhost.length - 1 && savedGhost[gIdx + 1].t <= raceTime) gIdx++;
+        const gp = savedGhost[gIdx];
+        ghostMesh.position.set(gp.x, 0.1, gp.z);
+        ghostMesh.rotation.y = gp.yaw;
+      }
+
+      let playerBoosting = false;
+      let playerSlip = 0;
+      let playerSurface = 'ASPHALT';
+
+      for (const c of cars) {
+        const near = nearestSample(c.x, c.z);
+        const prevIdx = c.segIdx;
+        c.segIdx = near.idx;
+
+        if (prevIdx > n - 25 && near.idx < 25) {
+          if (c.isPlayer && c.lap <= tr.laps) {
+            const lapDur = raceTime - (lapStartTimes[c.lap - 1] || 0);
+            const prevBestLap = bestLapTimes[c.lap - 1];
+            if (typeof prevBestLap === 'number') {
+              const delta = lapDur - prevBestLap;
+              lastSplitText = `SPLIT ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}s`;
+              lastSplitColor = delta <= 0 ? 'text-emerald-300' : 'text-rose-400';
+            }
+            bestLapTimes[c.lap - 1] = typeof prevBestLap === 'number' ? Math.min(prevBestLap, lapDur) : lapDur;
+            lapStartTimes[c.lap] = raceTime;
+          }
+          c.lap++;
+          if (c.isPlayer && c.lap <= tr.laps) {
+            setRadio('K.O.R.E.', c.lap === tr.laps ? 'Final lap! Push everything!' : `Lap ${c.lap} of ${tr.laps} — stay sharp.`, 'text-cyan-300');
+          }
+          if (c.isPlayer && c.lap > tr.laps && !c.finished) {
+            c.finished = true;
+            c.finishTime = raceTime;
+            const prevBest = bestTimes[tr.id];
+            const isRec = typeof prevBest !== 'number' || raceTime < prevBest;
+            if (isRec) {
+              bestTimes[tr.id] = raceTime;
+              saveBestTimes();
+              ghostReplays[tr.id] = currentRunGhost.slice(-900);
+              saveGhostReplays();
+            }
+            const rank = cars.filter(o => o !== c && (o.finished ? o.finishTime < raceTime : o.totalProgress > c.totalProgress)).length + 1;
+            state = 'finished';
+            document.getElementById('finishTitle').textContent = `${rank}${rank === 1 ? 'ST' : rank === 2 ? 'ND' : rank === 3 ? 'RD' : 'TH'} PLACE`;
+            document.getElementById('finishSub').textContent = `Finish Time: ${fmtTime(raceTime)} · Best: ${fmtTime(bestTimes[tr.id])}`;
+            document.getElementById('finishRecord').classList.toggle('hidden', !isRec);
+            document.getElementById('finishModal').classList.remove('hidden');
+          }
+        }
+        c.totalProgress = (c.lap - 1) * n + c.segIdx;
+
+        let maxSpd = 122;
+        let drag = 1.0;
+        let surf = 'ASPHALT';
+        if (near.dist > halfW + 3.2) {
+          maxSpd = 76; drag = 0.94; surf = 'OFF-ROAD';
+        } else if (near.dist > halfW) {
+          maxSpd = 104; drag = 0.985; surf = 'CURB';
+        }
+
+        if (c.isPlayer) {
+          playerSurface = surf;
+          const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+          const isDrifting = keys.drift && Math.abs(steer) > 0 && c.speed > 38;
+          const turnRate = (c.speed > 4 ? (isDrifting ? 2.85 : 2.15) : 1.0) * (c.speed < -1 ? -1 : 1);
+          c.yaw += steer * turnRate * dt;
+
+          if (isDrifting) {
+            driftCharge = Math.min(100, driftCharge + 28 * dt);
+            c.turbo = Math.min(100, c.turbo + 9 * dt);
+          } else if (driftCharge > 20) {
+            const bank = Math.min(24, driftCharge * 0.25);
+            c.turbo = Math.min(100, c.turbo + bank);
+            driftCharge = 0;
+          } else {
+            driftCharge = Math.max(0, driftCharge - 18 * dt);
+          }
+
+          const wantTurbo = keys.turbo && c.turbo > 2 && keys.up;
+          if (wantTurbo || padBoostTimer > 0) {
+            playerBoosting = true;
+            playerBoostingHud = true;
+            if (wantTurbo) c.turbo = Math.max(0, c.turbo - 34 * dt);
+            maxSpd += wantTurbo ? 34 : 26;
+          } else {
+            playerBoostingHud = false;
+            c.turbo = Math.min(100, c.turbo + 11 * dt);
+          }
+
+          if (keys.up) c.speed += (playerBoosting ? 128 : 88) * dt;
+          else if (keys.down) c.speed -= 95 * dt;
+          else c.speed *= Math.pow(0.45, dt);
+
+          c.speed = Math.max(-35, Math.min(maxSpd, c.speed)) * Math.pow(drag, dt * 10);
+
+          const nm = trackNormals[near.idx];
+          const fwdX = Math.sin(c.yaw), fwdZ = Math.cos(c.yaw);
+          const latVel = Math.abs(fwdX * (-nm.y) + fwdZ * nm.x) * Math.abs(steer) * (c.speed / 120) + (isDrifting ? 0.55 : 0);
+          playerSlip = latVel;
+          if (latVel > 0.45 && c.speed > 35 && Math.random() < 0.65) {
+            spawnParticle(c.x, 0.5, c.z, (Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4, isDrifting ? 0x38bdf8 : 0xe2e8f0, 0.4);
+          }
+          if (surf === 'OFF-ROAD' && c.speed > 45 && Math.random() < 0.35) {
+            spawnParticle(c.x, 0.4, c.z, (Math.random() - 0.5) * 5, 2, (Math.random() - 0.5) * 5, 0xf97316, 0.25);
+          }
+
+          for (let k = 0; k < sceneryProps.length; k += 3) {
+            const sp = sceneryProps[k];
+            if ((sp.x - c.x) ** 2 + (sp.z - c.z) ** 2 < 240 && c.speed > 65) {
+              AudioEngine.playWhoosh(Math.min(1, c.speed / 130));
+              break;
+            }
+          }
+        } else {
+          const targetIdx = (near.idx + 7) % n;
+          const tp = trackSamples[targetIdx];
+          const nm = trackNormals[targetIdx];
+          const tx = tp.x + nm.x * c.aiLane;
+          const tz = tp.y + nm.y * c.aiLane;
+          const desired = Math.atan2(tx - c.x, tz - c.z);
+          let diffYaw = desired - c.yaw;
+          while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+          while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+          c.yaw += Math.max(-2.1 * dt, Math.min(2.1 * dt, diffYaw));
+          const gap = (cars[0].totalProgress - c.totalProgress) / n;
+          const rubberMod = 1 + Math.max(-0.14, Math.min(0.18, gap * diff.rubber));
+          const targetSpd = Math.min(maxSpd * 0.96, c.aiTargetSpeed * diff.aiScale * rubberMod);
+          c.speed += (targetSpd - c.speed) * 2.2 * dt;
+        }
+
+        c.x += Math.sin(c.yaw) * c.speed * dt;
+        c.z += Math.cos(c.yaw) * c.speed * dt;
+        c.mesh.position.set(c.x, 0, c.z);
+        c.mesh.rotation.y = c.yaw;
+      }
+
+      // Car-to-car bump + sparks
+      for (let i = 0; i < cars.length; i++) {
+        for (let j = i + 1; j < cars.length; j++) {
+          const a = cars[i], b = cars[j];
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.001 && d < 3.6) {
+            const nx = dx / d, nz = dz / d;
+            const overlap = (3.6 - d) * 0.5;
+            a.x -= nx * overlap; a.z -= nz * overlap;
+            b.x += nx * overlap; b.z += nz * overlap;
+            for (let k = 0; k < 4; k++) {
+              spawnParticle((a.x + b.x) * 0.5, 1.0, (a.z + b.z) * 0.5, (Math.random() - 0.5) * 14, 4 + Math.random() * 5, (Math.random() - 0.5) * 14, 0xfbbf24, 0.25);
+            }
+          }
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.vy -= 12 * dt;
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.mesh.material.opacity = Math.max(0, (pt.life / pt.maxLife) * 0.85);
+      }
+
+      // HUD updates
+      const sorted = [...cars].sort((a, b) => b.totalProgress - a.totalProgress);
+      const rank = sorted.indexOf(pCar) + 1;
+      document.getElementById('hudPos').textContent = `${rank}/${cars.length}`;
+      document.getElementById('hudLap').textContent = `${Math.min(pCar.lap, tr.laps)}/${tr.laps}`;
+      document.getElementById('hudTime').textContent = fmtTime(raceTime);
+      document.getElementById('hudSpeed').textContent = String(Math.round(Math.max(0, pCar.speed * 1.85)));
+      document.getElementById('hudTurboPct').textContent = `${Math.round(pCar.turbo)}%`;
+      document.getElementById('hudTurboBar').style.width = `${pCar.turbo}%`;
+      document.getElementById('hudSurface').textContent = playerSurface;
+      document.getElementById('hudDrift').textContent = driftCharge > 5 ? `DRIFT +${Math.round(driftCharge * 0.25)}%` : 'DRIFT READY';
+      const splitEl = document.getElementById('hudSplit');
+      splitEl.textContent = lastSplitText;
+      splitEl.className = `font-mono font-bold ${lastSplitColor}`;
+
+      AudioEngine.update(dt, Math.min(1, Math.max(0, pCar.speed / 128)), playerBoosting, playerSlip, state === 'racing');
+    }
+
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hctx = hudCanvas.getContext('2d');
+
+    function drawHudOverlay() {
+      hudCanvas.width = window.innerWidth;
+      hudCanvas.height = window.innerHeight;
+      hctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+      if (state === 'menu') return;
+
+      // Speed lines during turbo
+      if (playerBoostingHud && state === 'racing') {
+        const w = hudCanvas.width, h = hudCanvas.height;
+        hctx.save();
+        hctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        hctx.lineWidth = 2;
+        for (let i = 0; i < 24; i++) {
+          const angle = (i / 24) * Math.PI * 2;
+          const r0 = Math.min(w, h) * 0.36;
+          const r1 = Math.max(w, h) * 0.68;
+          hctx.beginPath();
+          hctx.moveTo(w * 0.5 + Math.cos(angle) * r0, h * 0.5 + Math.sin(angle) * r0);
+          hctx.lineTo(w * 0.5 + Math.cos(angle) * r1, h * 0.5 + Math.sin(angle) * r1);
+          hctx.stroke();
+        }
+        hctx.restore();
+      }
+
+      // Minimap
+      if (trackSamples.length > 1) {
+        const size = 104;
+        const pad = 12;
+        const ox = hudCanvas.width - size - pad;
+        const oy = hudCanvas.height - size - pad - 68;
+        hctx.save();
+        hctx.fillStyle = 'rgba(9, 15, 29, 0.72)';
+        hctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        hctx.lineWidth = 1;
+        hctx.beginPath();
+        hctx.roundRect(ox, oy, size, size, 16);
+        hctx.fill();
+        hctx.stroke();
+
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const p of trackSamples) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minZ) minZ = p.y;
+          if (p.y > maxZ) maxZ = p.y;
+        }
+        const span = Math.max(maxX - minX, maxZ - minZ) || 1;
+        const scale = (size - 22) / span;
+        const toMap = (x, z) => [
+          ox + 11 + (x - minX) * scale,
+          oy + 11 + (z - minZ) * scale
+        ];
+
+        hctx.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+        hctx.lineWidth = 2.5;
+        hctx.beginPath();
+        trackSamples.forEach((p, idx) => {
+          const [mx, my] = toMap(p.x, p.y);
+          if (idx === 0) hctx.moveTo(mx, my);
+          else hctx.lineTo(mx, my);
+        });
+        hctx.closePath();
+        hctx.stroke();
+
+        cars.forEach((c, idx) => {
+          const [mx, my] = toMap(c.x, c.z);
+          hctx.fillStyle = idx === 0 ? '#38bdf8' : '#fb7185';
+          hctx.beginPath();
+          hctx.arc(mx, my, idx === 0 ? 4 : 3, 0, Math.PI * 2);
+          hctx.fill();
+        });
+        hctx.restore();
+      }
+    }
+
+    function updateCamera(dt) {
+      const p = cars[0];
+      if (camMode === 'top') {
+        camera.position.lerp(new THREE.Vector3(p.x, 125, p.z + 1), 0.14);
+        camera.lookAt(p.x, 0, p.z);
+        camera.fov += (52 - camera.fov) * 0.12;
+        camera.updateProjectionMatrix();
+        return;
+      }
+      const targetFov = playerBoostingHud ? 74 : 62;
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
+      camera.updateProjectionMatrix();
+
+      const dist = 13.5;
+      const desired = new THREE.Vector3(
+        p.x - Math.sin(p.yaw) * dist,
+        6.2,
+        p.z - Math.cos(p.yaw) * dist
+      );
+      camera.position.lerp(desired, Math.min(1, dt * 10));
+      camera.lookAt(p.x + Math.sin(p.yaw) * 14, 1.5, p.z + Math.cos(p.yaw) * 14);
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+
+      if (state === 'countdown') {
+        countdownTimer -= dt;
+        const step = Math.ceil(countdownTimer);
+        if (step !== lastCountdownInt && step >= 1 && step <= 3) {
+          lastCountdownInt = step;
+          AudioEngine.playCountdownBeep(false);
+          document.getElementById('countdownText').textContent = String(step);
+        }
+        if (countdownTimer <= 0) {
+          state = 'racing';
+          AudioEngine.playCountdownBeep(true);
+          const bannerEl = document.getElementById('countdownText');
+          bannerEl.textContent = 'GO!';
+          setTimeout(() => document.getElementById('countdownBanner').classList.add('hidden'), 650);
+        }
+      } else if (state === 'racing') {
+        updateRace(dt);
+      } else if (state === 'menu') {
+        const liv = LIVERIES[currentLiveryIdx];
+        prevCar.children[0].material.color.setHex(liv.color);
+        prevCar.children[2].material.color.setHex(liv.accent);
+        prevCar.rotation.y += dt * 1.1;
+        prevRenderer.render(prevScene, prevCam);
+      }
+
+      if (state !== 'menu') {
+        updateCamera(dt);
+        renderer.render(scene, camera);
+      }
+      drawHudOverlay();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    rebuildTrack(0);
+    resetCars();
+    renderMenuUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
