@@ -72,6 +72,11 @@
     </div>
   </div>
 
+  <!-- Portrait Rotate Hint (Mobile Only) -->
+  <div id="rotateHint" class="fixed top-16 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full glass border border-amber-400/40 text-[10px] font-black tracking-wider text-amber-300 uppercase pointer-events-none hidden">
+    ↻ Rotate to landscape for wider view
+  </div>
+
   <!-- Countdown Banner -->
   <div id="countdownBanner" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none hidden">
     <div id="countdownText" class="text-7xl sm:text-8xl font-black tracking-tight text-amber-400 drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]">3</div>
@@ -555,7 +560,7 @@
     const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 1600);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     container.appendChild(renderer.domElement);
 
     const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
@@ -1470,13 +1475,13 @@
 
     function drawHudOverlay() {
       hudCanvas.width = window.innerWidth;
-      hudCanvas.height = window.innerHeight;
-      hctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
-      if (state === 'menu') return;
-
-      // Speed lines during turbo
-      if (playerBoostingHud && state === 'racing') {
-        const w = hudCanvas.width, h = hudCanvas.height;
+      // Minimap (top-right on mobile so it clears the TURBO thumb pad)
+      if (trackSamples.length > 1) {
+        const isMobile = hudCanvas.width < 768;
+        const size = isMobile ? 88 : 104;
+        const pad = 12;
+        const ox = hudCanvas.width - size - pad;
+        const oy = isMobile ? 64 : (hudCanvas.height - size - pad - 68);
         hctx.save();
         hctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
         hctx.lineWidth = 2;
@@ -1559,11 +1564,11 @@
       const dist = 13.5;
       const desired = new THREE.Vector3(
         p.x - Math.sin(p.yaw) * dist,
-        6.2,
-        p.z - Math.cos(p.yaw) * dist
-      );
-      camera.position.lerp(desired, Math.min(1, dt * 10));
-      camera.lookAt(p.x + Math.sin(p.yaw) * 14, 1.5, p.z + Math.cos(p.yaw) * 14);
+    function updateRotateHint() {
+      const hint = document.getElementById('rotateHint');
+      if (!hint) return;
+      const show = state !== 'menu' && window.innerWidth < 640 && window.innerHeight > window.innerWidth;
+      hint.classList.toggle('hidden', !show);
     }
 
     function loop(now) {
@@ -1599,6 +1604,7 @@
         updateCamera(dt);
         renderer.render(scene, camera);
       }
+      updateRotateHint();
       drawHudOverlay();
       requestAnimationFrame(loop);
     }
@@ -1607,6 +1613,8 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      updateRotateHint();
     });
 
     rebuildTrack(0);
